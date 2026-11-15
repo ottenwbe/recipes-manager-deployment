@@ -1,0 +1,40 @@
+{{- if .Values.keycloak.enabled }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: keycloak
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: keycloak
+spec:
+  serviceName: keycloak
+  replicas: {{ .Values.keycloak.statefulSet.replicas }}
+  selector:
+    matchLabels:
+      app: keycloak
+  template:
+    metadata:
+      labels:
+        app: keycloak
+    spec:
+      containers:
+        - name: keycloak
+          image: {{ .Values.keycloak.image.repository }}:{{ .Values.keycloak.image.tag }}
+          command:
+            - "/opt/keycloak/bin/kc.sh"
+          args:
+            - start-dev
+          env:
+            - name: KC_BOOTSTRAP_ADMIN_USERNAME
+              value: {{ .Values.keycloak.statefulSet.bootstrapAdminUsername | quote }}
+            - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+              value: {{ .Values.keycloak.statefulSet.bootstrapAdminPassword | quote }}
+            - name: KC_HTTP_PORT
+              value: {{ .Values.keycloak.statefulSet.port | quote }}
+            - name: KC_HEALTH_ENABLED
+              value: {{ .Values.keycloak.statefulSet.health.enabled | quote }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.keycloak.statefulSet.port }}
+              protocol: TCP
+{{- end }}

@@ -1,3 +1,7 @@
+# Example values for local development.
+# Copy this file to values-development.yaml (gitignored) and adjust as needed.
+# values-development.yaml is ignored by git, so local changes there are not committed.
+
 replicasCount: 1
 
 image:
@@ -17,7 +21,7 @@ ui:
     cpu: 100m
     memory: 256Mi
   strings: |
-    {"appName": "BELA Recipes","pageHeaderSub" : "Enjoy delicous recipes","footerText": "That's all folks ...","welcome" : "Welcome to BELA Recipes","welcomesSub" : "Enjoy the delicious Recipe", "recipesPageHeading" : "Recipes", "recipeFormTitle" : "Title"}
+    {"appName": "Example App","pageHeaderSub" : "An example app","footerText": "That's all folks ...","welcome" : "Welcome to Example App","welcomesSub" : "Enjoy the delicious recipes", "recipesPageHeading" : "Recipes", "recipeFormTitle" : "Title"}
 
 recipesManager:
   config:
@@ -37,7 +41,7 @@ recommender:
     memory: 1Gi
   requests:
     cpu: 200m
-    memory: 300Mi  
+    memory: 300Mi
     
 db:
   size: "5Gi"
@@ -51,7 +55,27 @@ db:
     memory: 1Gi
   requests:
     cpu: 200m
-    memory: 300Mi    
+    memory: 300Mi   
+
+# Keycloak authentication (enabled for local development)
+keycloak:
+  enabled: true
+  address: "http://keycloak:8080/auth/realms/recipes"
+  clientID: "recipes-manager"
+  clientSecret: ""
+  host: "localhost"
+  image:
+    repository: "quay.io/keycloak/keycloak"
+    tag: "26.0.0"
+  service:
+    port: 8080
+  statefulSet:
+    replicas: 1
+    port: 8080
+    bootstrapAdminUsername: admin
+    bootstrapAdminPassword: admin
+    health:
+      enabled: true
 
 imagePullSecrets: []
 nameOverride: ""

@@ -28,11 +28,18 @@ Use the provided helper scripts for rapid local testing:
 
 ```bash
 # Start minikube and enable required addons
-./minikube_start.sh
+./scripts/minikube_start.sh
 
-# Build and push all images to the local registry, then deploy
-./minikube_update.sh
+# Clean, build and load all images into minikube, then deploy
+./scripts/minikube_update.sh
 ```
+
+## Helm Values
+
+- `charts/recipe-manager/values.yaml` – stripped-down example values (committed to git).
+- `charts/recipe-manager/values-development.yaml` – local development overrides (Keycloak enabled, development image tags). This file is **gitignored**; copy it from the committed example if it does not exist yet:
+
+        cp charts/recipe-manager/values-development.yaml.example charts/recipe-manager/values-development.yaml
 
 ## Example Deployment on Minikube (Manual)
 
@@ -58,13 +65,13 @@ Use the provided helper scripts for rapid local testing:
 
         git clone https://github.com/ottenwbe/recipes-manager-deployment.git
 
-1. Deploy with HELM
+1. Deploy
 
-        helm install test-recipes-manager charts/recipe-manager --namespace test-recipes-manager --create-namespace -f charts/recipe-manager/values-development.yaml
+        ./scripts/minikube_deploy.sh
 
 ### Update Deployment
-        
-        helm upgrade test-recipes-manager charts/recipe-manager --namespace test-recipes-manager --create-namespace -f charts/recipe-manager/values-development.yaml
+
+        ./scripts/minikube_deploy.sh <tag>
 
 ### Delete Deployment
 
@@ -187,6 +194,49 @@ These warnings are **harmless** and come from Kubernetes internally when it auto
 The local registry is accessed via `kubectl port-forward`, which creates a temporary tunnel to the minikube registry service. This connection is automatically cleaned up when scripts complete.
 
 ### Disclaimer
+
+## Security Notice
+
+**⚠️ IMPORTANT**: This configuration uses default credentials for development convenience. **YOU MUST CHANGE THESE BEFORE USING IN PRODUCTION:**
+
+- **Keycloak Admin Credentials** in `charts/recipe-manager/values.yaml` and `charts/recipe-manager/values-development.yaml`:
+  ```yaml
+  bootstrapAdminUsername: admin
+  bootstrapAdminPassword: admin
+  ```
+  Change both `admin` to strong, unique passwords.
+
+- **Keycloak Client Credentials** in `charts/recipe-manager/values-development.yaml`:
+  ```yaml
+  clientID: "recipes-manager"
+  clientSecret: ""
+  ```
+  Set a strong `clientSecret` value.
+
+- **MongoDB** uses the default configuration without authentication in development. For production, you should enable authentication and create proper users.
+
+- **Keycloak** realm configuration: The deployment expects a realm named "recipes" to exist. You may need to create this realm and configure it appropriately for your use case.
+
+## Third-Party Products
+
+This deployment uses the following third-party products:
+
+| Product | Purpose | License | Source Repository |
+|---------|---------|---------|-------------------|
+| [MongoDB](https://www.mongodb.com/) | Database storage | [SSPL](https://www.mongodb.com/legal/licensing) | [mongodb/mongo](https://github.com/mongodb/mongo) |
+| [Keycloak](https://www.keycloak.org/) | Identity and Access Management | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) | [keycloak/keycloak](https://github.com/keycloak/keycloak) |
+| [NGINX Ingress Controller](https://kubernetes.github.io/ingress-nginx/) | Kubernetes ingress controller | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) | [kubernetes/ingress-nginx](https://github.com/kubernetes/ingress-nginx) |
+| [Minikube](https://minikube.sigs.k8s.io/) | Local Kubernetes cluster | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) | [kubernetes/minikube](https://github.com/kubernetes/minikube) |
+| [Helm](https://helm.sh/) | Kubernetes package manager | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) | [helm/helm](https://github.com/helm/helm) |
+| [Kubernetes](https://kubernetes.io/) | Container orchestration platform | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) | [kubernetes/kubernetes](https://github.com/kubernetes/kubernetes) |
+
+**License Note for Hobby Projects and Home Use:**
+
+The licenses used by these third-party products are generally **suitable for hobby projects and home use**:
+
+- **Apache 2.0 License**: Keycloak, NGINX Ingress, Minikube, Helm, and Kubernetes all use the permissive Apache 2.0 license, which allows free use, modification, and distribution with minimal restrictions. Perfect for personal and commercial use.
+
+- **MongoDB SSPL**: The Server Side Public License (SSPL) is AGPL-based with additional requirements. For **development, testing, and local use**, MongoDB can be used freely. However, if you plan to offer MongoDB as a service to third parties, you may need a commercial license. For a hobby project running locally or for personal use, **MongoDB is fine to use**.
 
 This repository is mainly for learning and testing. However, feel free to contribute if you are interested.
 

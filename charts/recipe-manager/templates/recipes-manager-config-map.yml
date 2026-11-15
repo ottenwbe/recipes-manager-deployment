@@ -15,4 +15,8 @@ data:
     drive:
       enabled: false
     keycloak:
-      enabled: false
+      enabled: {{ .Values.keycloak.enabled | default false }}
+      address: "{{ .Values.keycloak.address | default "http://keycloak:8080/realms/recipes" }}"
+      clientID: "{{ .Values.keycloak.clientID | default "recipes-manager" }}"
+      clientSecret: "{{ .Values.keycloak.clientSecret | default "" }}"
+      host: "{{ .Values.keycloak.host | default "localhost" }}"

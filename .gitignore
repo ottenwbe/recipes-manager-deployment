@@ -2,3 +2,4 @@ myvals.yml
 myvals-local.yml
 local
 minikube_debug.log
+values-development.yaml
