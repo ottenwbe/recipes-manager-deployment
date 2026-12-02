@@ -24,6 +24,9 @@ spec:
             - "/opt/keycloak/bin/kc.sh"
           args:
             - start-dev
+            {{- if .Values.keycloak.importRealm }}
+            - "--import-realm"
+            {{- end }}
           env:
             - name: KC_BOOTSTRAP_ADMIN_USERNAME
               value: {{ .Values.keycloak.statefulSet.bootstrapAdminUsername | quote }}
@@ -33,8 +36,38 @@ spec:
               value: {{ .Values.keycloak.statefulSet.port | quote }}
             - name: KC_HEALTH_ENABLED
               value: {{ .Values.keycloak.statefulSet.health.enabled | quote }}
+            - name: KC_HTTP_ENABLED
+              value: "true"
+            {{- if .Values.keycloak.httpRelativePath }}
+            - name: KC_HTTP_RELATIVE_PATH
+              value: {{ .Values.keycloak.httpRelativePath | quote }}
+            {{- end }}
+            {{- if .Values.keycloak.hostname }}
+            - name: KC_HOSTNAME
+              value: {{ .Values.keycloak.hostname | quote }}
+            - name: KC_HOSTNAME_PORT
+              value: {{ .Values.keycloak.hostnamePort | quote }}
+            - name: KC_HOSTNAME_STRICT
+              value: {{ .Values.keycloak.hostnameStrict | quote }}
+            # Allow the backend's in-cluster discovery requests (Host: keycloak:8080)
+            # while the fixed public hostname is used for issuer/token URLs.
+            - name: KC_HOSTNAME_STRICT_BACKCHANNEL
+              value: "false"
+            {{- end }}
           ports:
             - name: http
               containerPort: {{ .Values.keycloak.statefulSet.port }}
               protocol: TCP
+          volumeMounts:
+            {{- if .Values.keycloak.importRealm }}
+            - name: realm-import
+              mountPath: /opt/keycloak/data/import
+              readOnly: true
+            {{- end }}
+      {{- if .Values.keycloak.importRealm }}
+      volumes:
+        - name: realm-import
+          configMap:
+            name: keycloak-realm-import
+      {{- end }}
 {{- end }}

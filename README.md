@@ -169,6 +169,56 @@ kubectl get pods -n test-recipes-manager -l app=recipes-manager-recommender
 kubectl logs -n test-recipes-manager -l app=recipes-manager-recommender -f
 ```
 
+## Local Keycloak Testing
+
+With `keycloak.enabled: true` (as in `values-development.yaml`), the chart deploys
+Keycloak and preconfigures everything needed for local E2E auth testing:
+
+- **Realm:** `recipes` (imported on first start from
+  `charts/recipe-manager/files/recipes-realm.json` via `--import-realm`)
+- **Client:** `recipes-manager` (public OIDC client, redirect URIs
+  `http://localhost:8080/api/v1/oauth`, `http://localhost:3000/api/v1/oauth`)
+- **Test user:** `testuser` / `testpassword` (email `testuser@recipes.local`,
+  realm role `offline_access` so refresh/offline tokens are issued)
+- **Admin console:** `admin` / `admin` (bootstrap admin, dev only!)
+
+### Accessing Keycloak from the host
+
+The browser must reach Keycloak under the **same hostname** the backend uses
+in-cluster, so that OIDC issuer URLs match. The chart routes host
+`keycloak` (from `keycloak.hostname`) through the ingress to the keycloak service.
+
+1. Add to `/etc/hosts` on the host:
+
+       127.0.0.1 keycloak
+
+2. Start the ingress forward (same as above):
+
+       ./scripts/ingress_test.sh   # forwards 127.0.0.1:8080 -> ingress controller
+
+3. Keycloak is then reachable at `http://keycloak:8080/auth/realms/recipes`
+   (e.g. `.well-known/openid-configuration`, admin console at
+   `http://keycloak:8080/auth/admin`).
+
+### Testing the login flow
+
+- App + API: `http://localhost:8080/` (login via `/api/v1/auth/keycloak/login?signup=true`)
+- Direct token grant (verify the test user):
+
+      curl -X POST http://keycloak:8080/auth/realms/recipes/protocol/openid-connect/token \
+        -d grant_type=password -d client_id=recipes-manager \
+        -d username=testuser -d password=testpassword -d "scope=openid email offline_access"
+
+Notes:
+
+- `KC_HTTP_RELATIVE_PATH=/auth` keeps the legacy `/auth` prefix so the backend's
+  in-cluster address `http://keycloak:8080/auth/realms/recipes` keeps working.
+- `KC_HOSTNAME=keycloak` + `KC_HOSTNAME_STRICT=false` make the issuer
+  `http://keycloak:8080/auth/realms/recipes` stable for both the browser (via
+  `/etc/hosts` + ingress) and the backend (in-cluster service DNS).
+- The realm is re-imported (`OVERWRITE_EXISTING`) on every Keycloak restart in
+  dev mode; delete the StatefulSet to reset it completely.
+
 ## Local Development Notes
 
 ### TLS Verification Disabled

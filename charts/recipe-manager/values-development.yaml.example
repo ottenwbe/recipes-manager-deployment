@@ -63,7 +63,17 @@ keycloak:
   address: "http://keycloak:8080/auth/realms/recipes"
   clientID: "recipes-manager"
   clientSecret: ""
-  host: "localhost"
+  # Public base URL of the app (via ingress port-forward on :8080) — used to
+  # build the OAuth redirect URI http://localhost:8080/api/v1/oauth
+  host: "localhost:8080"
+  # Browser-facing Keycloak hostname. Add "127.0.0.1 keycloak" to /etc/hosts
+  # on the host; the ingress routes host "keycloak" (port 8080) to the
+  # keycloak service, so browser and in-cluster backend share one issuer.
+  hostname: "keycloak"
+  hostnamePort: 8080
+  hostnameStrict: false
+  httpRelativePath: "/auth"
+  importRealm: true
   image:
     repository: "quay.io/keycloak/keycloak"
     tag: "26.0.0"

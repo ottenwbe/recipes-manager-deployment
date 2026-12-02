@@ -4,6 +4,21 @@ metadata:
   name: recipes-manager-ingress 
 spec:
   rules:
+  {{- if .Values.keycloak.enabled }}
+  # Keycloak for the browser-based OIDC flow in local development.
+  # Map "{{ .Values.keycloak.hostname | default "keycloak" }}" to 127.0.0.1 in /etc/hosts
+  # and reach the cluster via scripts/ingress_test.sh (port-forward on :8080).
+  - host: {{ .Values.keycloak.hostname | default "keycloak" }}
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: keycloak
+            port:
+              number: {{ .Values.keycloak.service.port | default "8080" }}
+  {{- end }}
   - http:
       paths:              
       - path: /api/v1/recommendation

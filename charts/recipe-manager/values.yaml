@@ -74,6 +74,19 @@ keycloak:
   clientID: "recipes-manager"
   clientSecret: ""
   host: "localhost"
+  # Public hostname under which the browser reaches Keycloak (local dev:
+  # "keycloak.local" mapped to 127.0.0.1 in /etc/hosts, served via ingress).
+  # Empty = Keycloak derives the hostname from the request (in-cluster only).
+  hostname: ""
+  hostnamePort: 8080
+  hostnameStrict: false
+  # Keycloak >= 26 no longer serves under /auth by default; keep it so the
+  # in-cluster address above keeps working.
+  httpRelativePath: "/auth"
+  # Realm preconfiguration: imported on first start from the realm export
+  # in files/recipes-realm.json (client "recipes-manager", test user
+  # testuser / testpassword).
+  importRealm: true
   image:
     repository: "quay.io/keycloak/keycloak"
     tag: "26.0.0"
