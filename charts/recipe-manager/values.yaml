@@ -96,7 +96,9 @@ keycloak:
     replicas: 1
     port: 8080
     bootstrapAdminUsername: admin
-    bootstrapAdminPassword: admin
+    # For security, do NOT set a default password here. 
+    # If not set, a random password will be generated automatically.
+    bootstrapAdminPassword: ""
     health:
       enabled: true
 

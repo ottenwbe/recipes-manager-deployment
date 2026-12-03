@@ -19,6 +19,12 @@ spec:
         ports:
         - containerPort: {{ .Values.recommender.port | default "5000" }}
           name: recommend
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: recommend
+          initialDelaySeconds: 5
+          periodSeconds: 10
         volumeMounts: 
         - name: config
           mountPath: "/etc/recipes-recommendations"

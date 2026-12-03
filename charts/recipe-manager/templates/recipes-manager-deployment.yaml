@@ -48,8 +48,14 @@ spec:
           volumeMounts:
           - name: config
             mountPath: "/etc/recipes-manager"
-            readOnly: true              
-      {{- with .Values.nodeSelector }}                          
+            readOnly: true
+          {{- if .Values.keycloak.enabled }}
+          - name: keycloak-client-secret
+            mountPath: "/etc/recipes-manager/keycloak-client-secret"
+            subPath: clientSecret
+            readOnly: true
+          {{- end }}
+      {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
@@ -67,4 +73,9 @@ spec:
             name: recipes-manager-config
             items:
             - key: "recipes-manager-config.yml"
-              path: "recipes-manager-config.yml"                                   
+              path: "recipes-manager-config.yml"
+        {{- if .Values.keycloak.enabled }}
+        - name: keycloak-client-secret
+          secret:
+            secretName: keycloak-client-secret
+        {{- end }}                                   
