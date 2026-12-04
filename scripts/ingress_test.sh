@@ -14,6 +14,12 @@ if ! kubectl -n "$NAMESPACE" get ingress "$INGRESS_NAME" >/dev/null 2>&1; then
     exit 1
 fi
 
+if ! kubectl -n "$NAMESPACE" get service keycloak >/dev/null 2>&1; then
+    echo "Keycloak service was not found in namespace '$NAMESPACE'." >&2
+    echo "Deploy the test-only Keycloak release before starting local access." >&2
+    exit 1
+fi
+
 kubectl -n "$CONTROLLER_NAMESPACE" rollout status \
     deployment/ingress-nginx-controller --timeout=30s
 
@@ -24,19 +30,21 @@ echo "  UI:           http://localhost:${LOCAL_PORT}/"
 echo "  API:          http://localhost:${LOCAL_PORT}/api/v1/recipes"
 echo "  Recommender:  http://localhost:${LOCAL_PORT}/api/v1/recommendation/health"
 echo "  Swagger:      http://localhost:${LOCAL_PORT}/swagger/index.html"
-echo "  Keycloak:     http://localhost:${KEYCLOAK_PORT}/auth/realms/recipes"
 echo ""
-echo "Note: OAuth redirect URLs from the backend may use the internal service name."
-echo "      When redirected, replace 'keycloak:8080' with 'localhost:${KEYCLOAK_PORT}' in the browser."
-echo
-echo "Keep this process running while using the URLs. Press Ctrl-C to stop."
+echo "Both forwards stay active until this script exits. Press Ctrl-C to stop."
 
-exec kubectl -n "$CONTROLLER_NAMESPACE" port-forward \
+kubectl -n "$CONTROLLER_NAMESPACE" port-forward \
     --address 127.0.0.1 \
     "service/${CONTROLLER_SERVICE}" \
     "${LOCAL_PORT}:80" &
+INGRESS_FORWARD_PID=$!
 
-exec kubectl -n "$NAMESPACE" port-forward \
+cleanup() {
+    kill "$INGRESS_FORWARD_PID" 2>/dev/null || true
+}
+trap cleanup EXIT INT TERM
+
+kubectl -n "$NAMESPACE" port-forward \
     --address 127.0.0.1 \
     "service/keycloak" \
     "${KEYCLOAK_PORT}:8080"

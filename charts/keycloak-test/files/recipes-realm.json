@@ -80,6 +80,24 @@
           "temporary": false
         }
       ]
+    },
+    {
+      "username": "testuser2",
+      "enabled": true,
+      "email": "testuser2@recipes.local",
+      "emailVerified": true,
+      "firstName": "Test",
+      "lastName": "User2",
+      "realmRoles": [
+        "offline_access"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": {{ .Values.realm.testUser2Password | quote }},
+          "temporary": false
+        }
+      ]
     }
   ]
 }

@@ -72,10 +72,13 @@ db:
 keycloak:
   enabled: false
   # In-cluster issuer URL of the identity provider (used by the backend for
-  # OIDC discovery and token validation)
+  # OIDC discovery and token validation). This should be the Kubernetes
+  # Service DNS name (e.g., http://keycloak:8080/auth/realms/recipes)
   address: ""
   # External issuer URL of the identity provider (e.g. via a local
-  # port-forward), used by clients outside the cluster. Optional.
+  # port-forward), used by the browser outside the cluster. This MUST be set
+  # when keycloak.enabled=true, otherwise the OAuth redirect will fail.
+  # Example: "http://127.0.0.1:32173/auth/realms/recipes" or "http://localhost:32173/auth/realms/recipes"
   externalAddress: ""
   clientID: "recipes-manager"
   host: "localhost"

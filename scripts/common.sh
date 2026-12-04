@@ -15,20 +15,21 @@ KEYCLOAK_LOCAL_VALUES="${KEYCLOAK_LOCAL_VALUES:-charts/keycloak-test/values-loca
 helm_deploy_with_tag() {
     local TAG="$1"
 
-    local keycloak_values_args=()
-    if [ -f "$KEYCLOAK_LOCAL_VALUES" ]; then
-        keycloak_values_args=(-f "$KEYCLOAK_LOCAL_VALUES")
-    fi
-
     # Deploy Keycloak first if enabled, since backend depends on it
     if [ "$DEPLOY_TEST_KEYCLOAK" = "true" ]; then
+        if [ ! -f "$KEYCLOAK_LOCAL_VALUES" ]; then
+            echo "Missing test Keycloak credentials: $KEYCLOAK_LOCAL_VALUES" >&2
+            echo "Copy charts/keycloak-test/values-local.yaml.example to values-local.yaml and set both test passwords." >&2
+            return 1
+        fi
+
         helm upgrade "$KEYCLOAK_RELEASE_NAME" "$KEYCLOAK_CHART" \
             --namespace "$NAMESPACE" \
             --create-namespace \
             --install \
             --wait \
             --timeout 10m \
-            "${keycloak_values_args[@]}"
+            -f "$KEYCLOAK_LOCAL_VALUES"
 
         kubectl -n "$NAMESPACE" rollout status statefulset/keycloak --timeout=300s
     fi

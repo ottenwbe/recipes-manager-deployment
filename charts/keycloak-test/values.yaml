@@ -1,6 +1,6 @@
 # Settings for the disposable local Keycloak used in Minikube integration tests
-# only. Never use this chart, its credentials, or its HTTP ingress outside an
-# isolated Minikube environment.
+# only. This is not a production Keycloak deployment. Host access uses a local
+# port-forward; do not enable HTTP Ingress outside an isolated test cluster.
 #
 # Credentials are NOT committed to git. Copy values-local.yaml.example to
 # values-local.yaml (gitignored) and set admin.password / realm.testUserPassword
@@ -13,7 +13,7 @@ replicas: 1
 
 image:
   repository: quay.io/keycloak/keycloak
-  tag: "26.0.0"
+  tag: "26"
   pullPolicy: IfNotPresent
 
 # Leave empty for dynamic (request-based) frontend URLs: the browser reaches
@@ -37,13 +37,15 @@ realmImport: true
 # Host access to Keycloak goes through a local port-forward on port 32173:
 #   kubectl port-forward -n test-recipes-manager svc/keycloak 32173:8080
 # → http://localhost:32173/auth/... (see also keycloak.externalAddress in
-# charts/recipe-manager/values-keycloak-dev.yaml). The Service stays ClusterIP.
+# app values selected by DEV_VALUES). The Service stays ClusterIP.
 
 # OIDC redirect URIs and web origins of the seeded "recipes-manager" client,
 # including the host-side port-forward origins on 127.0.0.1/localhost:32173.
 realm:
   # Password of the seeded "testuser" account — set in gitignored values-local.yaml
   testUserPassword: ""
+  # Password of the seeded "testuser2" account — set in gitignored values-local.yaml
+  testUser2Password: ""
   redirectUris:
     - "http://localhost:8080/api/v1/oauth"
     - "http://localhost:3000/api/v1/oauth"
