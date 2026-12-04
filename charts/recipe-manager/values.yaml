@@ -59,7 +59,7 @@ db:
   image:
     registry: docker.io
     name: mongo
-    tag: 7
+    tag: 8
   limits:
     cpu: "1"
     memory: 1Gi
@@ -67,40 +67,21 @@ db:
     cpu: 200m
     memory: 300Mi
 
-# Keycloak authentication (optional). Disabled by default.
+# External Keycloak authentication. This chart configures the app only; it does
+# not deploy an identity provider.
 keycloak:
   enabled: false
-  address: "http://keycloak:8080/auth/realms/recipes"
+  # In-cluster issuer URL of the identity provider (used by the backend for
+  # OIDC discovery and token validation)
+  address: ""
+  # External issuer URL of the identity provider (e.g. via a local
+  # port-forward), used by clients outside the cluster. Optional.
+  externalAddress: ""
   clientID: "recipes-manager"
-  clientSecret: ""
   host: "localhost"
-  # Public hostname under which the browser reaches Keycloak (local dev:
-  # "keycloak.local" mapped to 127.0.0.1 in /etc/hosts, served via ingress).
-  # Empty = Keycloak derives the hostname from the request (in-cluster only).
-  hostname: ""
-  hostnamePort: 8080
-  hostnameStrict: false
-  # Keycloak >= 26 no longer serves under /auth by default; keep it so the
-  # in-cluster address above keeps working.
-  httpRelativePath: "/auth"
-  # Realm preconfiguration: imported on first start from the realm export
-  # in files/recipes-realm.json (client "recipes-manager", test user
-  # testuser / testpassword).
-  importRealm: true
-  image:
-    repository: "quay.io/keycloak/keycloak"
-    tag: "26.0.0"
-  service:
-    port: 8080
-  statefulSet:
-    replicas: 1
-    port: 8080
-    bootstrapAdminUsername: admin
-    # For security, do NOT set a default password here. 
-    # If not set, a random password will be generated automatically.
-    bootstrapAdminPassword: ""
-    health:
-      enabled: true
+  clientSecret:
+    existingSecret: ""
+    key: "clientSecret"
 
 imagePullSecrets: []
 nameOverride: ""
@@ -130,13 +111,7 @@ ingress:
   annotations: {}
     # kubernetes.io/ingress.class: nginx
     # kubernetes.io/tls-acme: "true"
-  hosts:
-    - host: chart-example.local
-      paths:
-        - path: /
-          pathType: ImplementationSpecific
-        - path: /api
-          pathType: ImplementationSpecific
+  hosts: []
   tls: []
 
 resources: 

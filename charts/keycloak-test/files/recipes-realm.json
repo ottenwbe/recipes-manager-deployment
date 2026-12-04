@@ -33,16 +33,8 @@
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": true,
       "serviceAccountsEnabled": false,
-      "redirectUris": [
-        "http://localhost:8080/api/v1/oauth",
-        "http://localhost:3000/api/v1/oauth",
-        "http://localhost:8080/*"
-      ],
-      "webOrigins": [
-        "http://localhost:8080",
-        "http://localhost:3000",
-        "+"
-      ],
+      "redirectUris": {{ .Values.realm.redirectUris | toJson }},
+      "webOrigins": {{ .Values.realm.webOrigins | toJson }},
       "protocol": "openid-connect",
       "attributes": {
         "post.logout.redirect.uris": "http://localhost:8080/*"
@@ -84,7 +76,7 @@
       "credentials": [
         {
           "type": "password",
-          "value": "testpassword",
+          "value": {{ .Values.realm.testUserPassword | quote }},
           "temporary": false
         }
       ]

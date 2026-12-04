@@ -13,21 +13,6 @@ spec:
     {{- toYaml .Values.ingress.tls | nindent 4 }}
   {{- end }}
   rules:
-  {{- if .Values.keycloak.enabled }}
-  # Keycloak for the browser-based OIDC flow in local development.
-  # Map "{{ .Values.keycloak.hostname | default "keycloak" }}" to 127.0.0.1 in /etc/hosts
-  # and reach the cluster via scripts/ingress_test.sh (port-forward on :8080).
-  - host: {{ .Values.keycloak.hostname | default "keycloak" }}
-    http:
-      paths:
-      - path: /
-        pathType: Prefix
-        backend:
-          service:
-            name: keycloak
-            port:
-              number: {{ .Values.keycloak.service.port | default "8080" }}
-  {{- end }}
   {{- if .Values.ingress.hosts }}
     {{- range .Values.ingress.hosts }}
   - host: {{ .host | quote }}

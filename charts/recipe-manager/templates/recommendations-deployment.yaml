@@ -21,7 +21,7 @@ spec:
           name: recommend
         readinessProbe:
           httpGet:
-            path: /health
+            path: /api/v1/recommendation/health
             port: recommend
           initialDelaySeconds: 5
           periodSeconds: 10

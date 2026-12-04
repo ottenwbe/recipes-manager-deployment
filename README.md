@@ -27,19 +27,18 @@ podman --version # or docker --version
 Use the provided helper scripts for rapid local testing:
 
 ```bash
-# Start minikube and enable required addons
-./scripts/minikube_start.sh
-
-# Clean, build and load all images into minikube, then deploy
-./scripts/minikube_update.sh
+# Start Minikube, build/load app images, upgrade the app, then deploy test Keycloak
+./scripts/minikube_test_env.sh
 ```
 
 ## Helm Values
 
-- `charts/recipe-manager/values.yaml` – stripped-down example values (committed to git).
-- `charts/recipe-manager/values-development.yaml` – local development overrides (Keycloak enabled, development image tags). This file is **gitignored**; copy it from the committed example if it does not exist yet:
+- `charts/recipe-manager/values.yaml` – default application values.
+- `charts/recipe-manager/values-development.yaml.example` – committed local application settings used by the Minikube scripts.
+- `charts/keycloak-test/values.yaml` – test-only Keycloak settings (the chart exists for local Minikube testing only).
+- `charts/keycloak-test/values-local.yaml.example` – committed template for the **gitignored** `values-local.yaml`, which carries the test credentials (`admin.password`, `realm.testUserPassword`). Copy it to `values-local.yaml`; the scripts pick it up automatically. Never commit real passwords.
 
-        cp charts/recipe-manager/values-development.yaml.example charts/recipe-manager/values-development.yaml
+To supply custom values, set `DEV_VALUES` or `KEYCLOAK_LOCAL_VALUES` when invoking the deployment scripts.
 
 ## Example Deployment on Minikube (Manual)
 
@@ -171,53 +170,78 @@ kubectl logs -n test-recipes-manager -l app=recipes-manager-recommender -f
 
 ## Local Keycloak Testing
 
-With `keycloak.enabled: true` (as in `values-development.yaml`), the chart deploys
-Keycloak and preconfigures everything needed for local E2E auth testing:
+Keycloak is deployed independently from the application as the `test-keycloak`
+release using `charts/keycloak-test`. The application chart only receives
+external identity-provider settings from `values-development.yaml.example`:
 
 - **Realm:** `recipes` (imported on first start from
-  `charts/recipe-manager/files/recipes-realm.json` via `--import-realm`)
+  `charts/keycloak-test/files/recipes-realm.json` via `--import-realm`)
 - **Client:** `recipes-manager` (public OIDC client, redirect URIs
   `http://localhost:8080/api/v1/oauth`, `http://localhost:3000/api/v1/oauth`)
-- **Test user:** `testuser` / `testpassword` (email `testuser@recipes.local`,
-  realm role `offline_access` so refresh/offline tokens are issued)
-- **Admin console:** `admin` / `admin` (bootstrap admin, dev only!)
+- **Test user:** `testuser` with the password from `charts/keycloak-test/values-local.yaml`
+  (`realm.testUserPassword`, gitignored; see `values-local.yaml.example`), email
+  `testuser@recipes.local`, realm role `offline_access` so refresh/offline tokens are issued
+- **Admin console:** `admin` with the password from `values-local.yaml`
+  (`admin.password`, gitignored; test-only bootstrap credentials)
 
 ### Accessing Keycloak from the host
 
-The browser must reach Keycloak under the **same hostname** the backend uses
-in-cluster, so that OIDC issuer URLs match. The chart routes host
-`keycloak` (from `keycloak.hostname`) through the ingress to the keycloak service.
+The keycloak Service is ClusterIP; from the host, forward it on port 32173:
 
-1. Add to `/etc/hosts` on the host:
+    kubectl port-forward -n test-recipes-manager svc/keycloak 32173:8080 &
+    # or: minikube service keycloak -n test-recipes-manager
 
-       127.0.0.1 keycloak
+Keycloak is then reachable from the host (and from the UI running in the
+browser) at:
 
-2. Start the ingress forward (same as above):
+    http://localhost:32173/auth/realms/recipes
+    # admin console: http://localhost:32173/auth/admin
 
-       ./scripts/ingress_test.sh   # forwards 127.0.0.1:8080 -> ingress controller
+No `/etc/hosts` entry is needed. The flow works like this:
 
-3. Keycloak is then reachable at `http://keycloak:8080/auth/realms/recipes`
-   (e.g. `.well-known/openid-configuration`, admin console at
-   `http://keycloak:8080/auth/admin`).
+- The browser only talks to `http://localhost:8080` (the app, via
+  `./scripts/ingress_test.sh`, which forwards 127.0.0.1:8080 to the ingress
+  controller) and `http://localhost:32173` (Keycloak, via the port-forward).
+- `keycloak.externalAddress` in `charts/recipe-manager/values-keycloak-dev.yaml`
+  (= `http://127.0.0.1:32173/auth/realms/recipes`, rendered into the backend
+  config) makes the backend's login redirect point the browser at the
+  port-forward URL instead of the in-cluster one.
+- The test chart leaves `KC_HOSTNAME` empty with `KC_HOSTNAME_STRICT=false`, so
+  Keycloak derives the advertised URLs from each request's Host header:
+  `http://localhost:32173/...` for the browser, `http://keycloak:8080/...`
+  in-cluster. The backend discovers OIDC in-cluster via
+  `keycloak.address` = `http://keycloak:8080/auth/realms/recipes` and accepts
+  both that issuer and `keycloak.externalAddress` when verifying token `iss`.
 
 ### Testing the login flow
 
 - App + API: `http://localhost:8080/` (login via `/api/v1/auth/keycloak/login?signup=true`)
-- Direct token grant (verify the test user):
+- Direct token grant (verify the test user), from the host via the port-forward
+  on localhost:32173:
 
-      curl -X POST http://keycloak:8080/auth/realms/recipes/protocol/openid-connect/token \
+      curl -X POST http://localhost:32173/auth/realms/recipes/protocol/openid-connect/token \
         -d grant_type=password -d client_id=recipes-manager \
-        -d username=testuser -d password=testpassword -d "scope=openid email offline_access"
+        -d username=testuser -d password="$TESTUSER_PASSWORD" -d "scope=openid email offline_access"
+      # TESTUSER_PASSWORD comes from charts/keycloak-test/values-local.yaml
+
+  (in-cluster, e.g. from a debug pod, use `http://keycloak:8080/auth/...` instead)
 
 Notes:
 
 - `KC_HTTP_RELATIVE_PATH=/auth` keeps the legacy `/auth` prefix so the backend's
   in-cluster address `http://keycloak:8080/auth/realms/recipes` keeps working.
-- `KC_HOSTNAME=keycloak` + `KC_HOSTNAME_STRICT=false` make the issuer
-  `http://keycloak:8080/auth/realms/recipes` stable for both the browser (via
-  `/etc/hosts` + ingress) and the backend (in-cluster service DNS).
-- The realm is re-imported (`OVERWRITE_EXISTING`) on every Keycloak restart in
-  dev mode; delete the StatefulSet to reset it completely.
+- `KC_HOSTNAME` is left **empty** with `KC_HOSTNAME_STRICT=false`
+  (`charts/keycloak-test/values*.yaml`), so Keycloak derives advertised URLs
+  (token-service, account-service, discovery doc) from each request's Host
+  header: `http://localhost:32173/...` via the host port-forward,
+  `http://keycloak:8080/...` in-cluster. Do not pin a bare `hostname: keycloak`:
+  that keeps the host but makes the port dynamic (`keycloak:32173`), which
+  browsers cannot resolve. The backend verifies token `iss` against
+  `keycloak.address` (in-cluster) and `keycloak.externalAddress` (the forward
+  URL) — see `internal/server/auth` (`NewIDTokenVerifier`/`CheckIssuer`).
+- The test identity provider is disposable and uses Keycloak development mode.
+  Do not reuse its credentials or HTTP ingress outside Minikube.
+- Remove it independently with `helm uninstall test-keycloak -n test-recipes-manager`.
 
 ## Local Development Notes
 
@@ -247,25 +271,19 @@ The local registry is accessed via `kubectl port-forward`, which creates a tempo
 
 ## Security Notice
 
-**⚠️ IMPORTANT**: This configuration uses default credentials for development convenience. **YOU MUST CHANGE THESE BEFORE USING IN PRODUCTION:**
+`charts/keycloak-test` uses a local-only bootstrap password, HTTP ingress,
+development mode, and a seeded test account. Keep it confined to an isolated
+Minikube environment; do not reuse these credentials or settings elsewhere.
 
-- **Keycloak Admin Credentials** in `charts/recipe-manager/values.yaml` and `charts/recipe-manager/values-development.yaml`:
-  ```yaml
-  bootstrapAdminUsername: admin
-  bootstrapAdminPassword: admin
-  ```
-  Change both `admin` to strong, unique passwords.
+For a managed identity provider, set the app chart's `keycloak.address`,
+`keycloak.clientID`, and `keycloak.host` values. If the provider requires a
+client secret, create that Kubernetes Secret outside the chart and reference it
+through `keycloak.clientSecret.existingSecret` and `keycloak.clientSecret.key`.
+The app chart does not create identity-provider credentials.
 
-- **Keycloak Client Credentials** in `charts/recipe-manager/values-development.yaml`:
-  ```yaml
-  clientID: "recipes-manager"
-  clientSecret: ""
-  ```
-  Set a strong `clientSecret` value.
-
-- **MongoDB** uses the default configuration without authentication in development. For production, you should enable authentication and create proper users.
-
-- **Keycloak** realm configuration: The deployment expects a realm named "recipes" to exist. You may need to create this realm and configure it appropriately for your use case.
+MongoDB authentication is disabled in the local development setup. Configure
+database authentication and credentials independently for any shared or
+production environment.
 
 ## Third-Party Products
 

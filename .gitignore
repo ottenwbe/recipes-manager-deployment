@@ -3,3 +3,4 @@ myvals-local.yml
 local
 minikube_debug.log
 values-development.yaml
+charts/keycloak-test/values-local.yaml

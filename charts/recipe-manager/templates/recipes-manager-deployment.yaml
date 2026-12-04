@@ -27,6 +27,12 @@ spec:
       serviceAccountName: {{ include "recipe-manager.serviceAccountName" . }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- if and .Values.keycloak.enabled }}
+      initContainers:
+        - name: wait-for-keycloak
+          image: curlimages/curl:latest
+          command: ["sh", "-c", "until curl -s {{ .Values.keycloak.address }}/.well-known/openid-configuration > /dev/null; do echo waiting for keycloak; sleep 2; done;"]
+      {{- end }}
       containers:
         - name: "recipes-manager"
           securityContext:
@@ -37,9 +43,24 @@ spec:
             - name: http
               containerPort: {{ .Values.recipesManager.port | default "8080" }}
               protocol: TCP
+          {{- if and .Values.keycloak.enabled .Values.keycloak.clientSecret.existingSecret }}
+          env:
+            - name: RECIPES_MANAGER_KEYCLOAK_CLIENTSECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.keycloak.clientSecret.existingSecret | quote }}
+                  key: {{ .Values.keycloak.clientSecret.key | default "clientSecret" | quote }}
+          {{- end }}
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            failureThreshold: 3
           readinessProbe:
             httpGet:
-              path: /api/v1/version
+              path: /health
               port: http
             initialDelaySeconds: 10
             periodSeconds: 5
@@ -49,12 +70,6 @@ spec:
           - name: config
             mountPath: "/etc/recipes-manager"
             readOnly: true
-          {{- if .Values.keycloak.enabled }}
-          - name: keycloak-client-secret
-            mountPath: "/etc/recipes-manager/keycloak-client-secret"
-            subPath: clientSecret
-            readOnly: true
-          {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
@@ -74,8 +89,3 @@ spec:
             items:
             - key: "recipes-manager-config.yml"
               path: "recipes-manager-config.yml"
-        {{- if .Values.keycloak.enabled }}
-        - name: keycloak-client-secret
-          secret:
-            secretName: keycloak-client-secret
-        {{- end }}                                   

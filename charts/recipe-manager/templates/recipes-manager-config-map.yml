@@ -16,7 +16,9 @@ data:
       enabled: false
     keycloak:
       enabled: {{ .Values.keycloak.enabled | default false }}
-      address: "{{ .Values.keycloak.address | default "http://keycloak:8080/realms/recipes" }}"
+      address: {{ .Values.keycloak.address | quote }}
+      {{- if .Values.keycloak.externalAddress }}
+      externalAddress: {{ .Values.keycloak.externalAddress | quote }}
+      {{- end }}
       clientID: "{{ .Values.keycloak.clientID | default "recipes-manager" }}"
-      clientSecretPath: "/etc/recipes-manager/keycloak-client-secret"
       host: "{{ .Values.keycloak.host | default "localhost" }}"

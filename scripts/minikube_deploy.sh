@@ -49,7 +49,6 @@ fi
 
 echo "Deploying with Helm using tag: $TAG"
 
-ensure_dev_values
 helm_deploy_with_tag "$TAG"
 
 echo ""
