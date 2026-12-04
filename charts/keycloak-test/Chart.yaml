@@ -3,4 +3,4 @@ name: keycloak-test
 description: Disposable Keycloak identity provider for local integration testing only
 type: application
 version: 0.1.0
-appVersion: "26"
+appVersion: 26.0.0

@@ -13,7 +13,7 @@ replicas: 1
 
 image:
   repository: quay.io/keycloak/keycloak
-  tag: "26"
+  tag: "26.0.0"
   pullPolicy: IfNotPresent
 
 # Leave empty for dynamic (request-based) frontend URLs: the browser reaches

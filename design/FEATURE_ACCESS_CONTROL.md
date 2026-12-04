@@ -782,7 +782,7 @@ level=error msg="oidc: id token issued by a different provider, expected \"http:
 mongod --dbpath /data/db
 
 # Start Keycloak (using Docker)
-docker run -p 8081:8080 -e KEYCLOAK_ADMIN=admin -e KEYCLOAK_ADMIN_PASSWORD=admin quay.io/keycloak/keycloak:26 start-dev
+docker run -p 8081:8080 -e KEYCLOAK_ADMIN=admin -e KEYCLOAK_ADMIN_PASSWORD=admin quay.io/keycloak/keycloak:26.0.0 start-dev
 
 # Configure Keycloak realm and client
 # (See Keycloak documentation)
