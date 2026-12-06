@@ -90,6 +90,15 @@ oauth2Proxy:
       cpu: 50m
       memory: 64Mi
 db:
+  # The bundled MongoDB is a development convenience: single instance, no
+  # auth, no backups. For production use an external database (managed or
+  # self-hosted with backups): set enabled to false (the default) and provide
+  # the connection URI via uriExistingSecret (preferred — keeps credentials
+  # out of values) or externalUri.
+  enabled: false
+  externalUri: ""
+  uriExistingSecret: ""
+  uriSecretKey: uri
   size: "5Gi"
   port: 27017
   image:

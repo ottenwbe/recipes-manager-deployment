@@ -42,6 +42,8 @@ recommender:
 
 # Enable Keycloak authentication for testing
 db:
+  # Development workflow: deploy the bundled MongoDB (chart default: false)
+  enabled: true
   size: "5Gi"
   port: 27017
   image:

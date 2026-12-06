@@ -1,3 +1,6 @@
+{{- if and (not .Values.db.enabled) (not .Values.db.uriExistingSecret) (not .Values.db.externalUri) }}
+{{- fail "db.enabled is false but no external database is configured: set db.uriExistingSecret (recommended) or db.externalUri" }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -43,13 +46,28 @@ spec:
             - name: http
               containerPort: {{ .Values.recipesManager.port | default "8080" }}
               protocol: TCP
-          {{- if and .Values.keycloak.enabled .Values.keycloak.clientSecret.existingSecret }}
+          {{- if or (and .Values.keycloak.enabled .Values.keycloak.clientSecret.existingSecret) (not .Values.db.enabled) }}
           env:
+            {{- if and .Values.keycloak.enabled .Values.keycloak.clientSecret.existingSecret }}
             - name: RECIPES_MANAGER_KEYCLOAK_CLIENTSECRET
               valueFrom:
                 secretKeyRef:
                   name: {{ .Values.keycloak.clientSecret.existingSecret | quote }}
                   key: {{ .Values.keycloak.clientSecret.key | default "clientSecret" | quote }}
+            {{- end }}
+            {{- if not .Values.db.enabled }}
+            # External database: the backend reads recipeDB.host from config,
+            # overridable via this env var (viper AutomaticEnv + "."->_ replacer)
+            - name: RECIPES_MANAGER_RECIPEDB_HOST
+              {{- if .Values.db.uriExistingSecret }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.db.uriExistingSecret | quote }}
+                  key: {{ .Values.db.uriSecretKey | default "uri" | quote }}
+              {{- else }}
+              value: {{ .Values.db.externalUri | quote }}
+              {{- end }}
+            {{- end }}
           {{- end }}
           livenessProbe:
             httpGet:
