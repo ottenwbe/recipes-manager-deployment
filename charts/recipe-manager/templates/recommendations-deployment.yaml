@@ -13,16 +13,34 @@ spec:
         app: recipes-recommendation-app
     spec:
       containers:
-      - name: recipes-recommendations
+      # Main Flask application container
+      - name: recipes-recommender
         image: "{{ if .Values.image.registry }}{{ .Values.image.registry }}/{{ end }}ottenwbe/recipes-manager-recommender:{{ .Values.recommender.image.tag }}"
         imagePullPolicy: {{ .Values.image.pullPolicy }}
         ports:
         - containerPort: {{ .Values.recommender.port | default "5000" }}
           name: recommend
-        volumeMounts: 
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: recommend
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        env:
+        # oauth2-proxy is mandatory - Flask trusts headers from the sidecar
+        - name: FLASK_ENV
+          value: "production"
+        {{- if .Values.recommender.backendBearerToken }}
+        - name: RECOMMENDER_BACKEND_BEARER_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.recommender.backendBearerToken.existingSecret | default "recommender-secrets" }}
+              key: {{ .Values.recommender.backendBearerToken.key | default "backend-token" }}
+        {{- end }}
+        volumeMounts:
         - name: config
           mountPath: "/etc/recipes-recommendations"
-          readOnly: true          
+          readOnly: true
         resources:
           limits:
             cpu: {{ .Values.recommender.limits.cpu | default "1" }}
@@ -30,6 +48,62 @@ spec:
           requests:
             cpu: {{ .Values.recommender.requests.cpu | default "200m" }}
             memory: {{ .Values.recommender.requests.memory | default "300Mi" }}
+      
+      # oauth2-proxy sidecar for authentication (mandatory)
+      - name: oauth2-proxy
+        image: "{{ .Values.oauth2Proxy.image.registry | default "quay.io" }}/{{ .Values.oauth2Proxy.image.repository | default "oauth2-proxy/oauth2-proxy" }}:{{ .Values.oauth2Proxy.image.tag | default "v7.5.1" }}"
+        imagePullPolicy: IfNotPresent
+        env:
+        {{- /* Add CLIENT_SECRET from secret */}}
+        {{- if .Values.oauth2Proxy.clientSecret.existingSecret }}
+        - name: CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.oauth2Proxy.clientSecret.existingSecret }}
+              key: {{ .Values.oauth2Proxy.clientSecret.key | default "client-secret" }}
+        {{- end }}
+        {{- /* Add COOKIE_SECRET from secret */}}
+        {{- if .Values.oauth2Proxy.cookieSecret.existingSecret }}
+        - name: COOKIE_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.oauth2Proxy.cookieSecret.existingSecret }}
+              key: {{ .Values.oauth2Proxy.cookieSecret.key | default "cookie-secret" }}
+        {{- end }}
+        args:
+        - --provider=oidc
+        - --oidc-issuer-url={{ required "oauth2Proxy.issuerUrl is required" .Values.oauth2Proxy.issuerUrl }}
+        - --client-id={{ required "oauth2Proxy.clientId is required" .Values.oauth2Proxy.clientId }}
+        {{- if .Values.oauth2Proxy.clientSecret.existingSecret }}
+        - --client-secret=$(CLIENT_SECRET)
+        {{- else if .Values.oauth2Proxy.clientSecret }}
+        - --client-secret={{ .Values.oauth2Proxy.clientSecret }}
+        {{- end }}
+        {{- if .Values.oauth2Proxy.cookieSecret.existingSecret }}
+        - --cookie-secret=$(COOKIE_SECRET)
+        {{- else if .Values.oauth2Proxy.cookieSecret }}
+        - --cookie-secret={{ .Values.oauth2Proxy.cookieSecret }}
+        {{- end }}
+        - --cookie-name={{ .Values.oauth2Proxy.cookieName | default "_oauth2_proxy" }}
+        - --cookie-secure={{ .Values.oauth2Proxy.cookieSecure | default "false" }}
+        - --cookie-httponly={{ .Values.oauth2Proxy.cookieHttpOnly | default "true" }}
+        - --cookie-expire={{ .Values.oauth2Proxy.cookieExpire | default "168h" }}
+        - --email-domain=*
+        - --upstream=http://localhost:{{ .Values.recommender.port | default "5000" }}
+        - --http-address=0.0.0.0:4180
+        - --skip-provider-button=true
+        - --set-xauthrequest=true
+        - --set-authorization-header=true
+        ports:
+        - containerPort: 4180
+          name: oauth-proxy
+        resources:
+          limits:
+            cpu: {{ .Values.oauth2Proxy.resources.limits.cpu | default "100m" }}
+            memory: {{ .Values.oauth2Proxy.resources.limits.memory | default "128Mi" }}
+          requests:
+            cpu: {{ .Values.oauth2Proxy.resources.requests.cpu | default "50m" }}
+            memory: {{ .Values.oauth2Proxy.resources.requests.memory | default "64Mi" }}
       volumes:
         - name: config
           configMap:

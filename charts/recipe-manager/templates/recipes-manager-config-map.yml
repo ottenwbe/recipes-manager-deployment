@@ -15,4 +15,10 @@ data:
     drive:
       enabled: false
     keycloak:
-      enabled: false
+      enabled: {{ .Values.keycloak.enabled | default false }}
+      address: {{ .Values.keycloak.address | quote }}
+      {{- if .Values.keycloak.externalAddress }}
+      externalAddress: {{ .Values.keycloak.externalAddress | quote }}
+      {{- end }}
+      clientID: "{{ .Values.keycloak.clientID | default "recipes-manager" }}"
+      host: "{{ .Values.keycloak.host | default "localhost" }}"

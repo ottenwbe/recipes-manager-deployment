@@ -4,6 +4,15 @@ Kubernetes deployment for recipes-manager and all its micro-services.
 
 > **Note**: These scripts and configurations are primarily designed for **testing and development** purposes. TLS certificate verification is intentionally disabled for the local registry to simplify local development workflows.
 
+> **Keycloak is test-only.** `charts/keycloak-test` is a small custom chart
+> tailored to this application’s `recipes` realm, `recipes-manager` public
+> client, local callback URLs, and seeded test user. It runs the upstream
+> Keycloak container in `start-dev` mode over HTTP, with one replica and no
+> durable database. It is intended only for isolated Minikube integration
+> testing. **Do not use this chart, its realm, credentials, or configuration in
+> production.** Production deployments must use a separately managed,
+> production-configured identity provider.
+
 ## Prerequisites
 
 Before deploying, ensure you have the following tools installed:
@@ -27,12 +36,38 @@ podman --version # or docker --version
 Use the provided helper scripts for rapid local testing:
 
 ```bash
-# Start minikube and enable required addons
-./minikube_start.sh
-
-# Build and push all images to the local registry, then deploy
-./minikube_update.sh
+# Start Minikube, build/load app images, deploy test Keycloak, then deploy the app
+./scripts/minikube_test_env.sh
 ```
+
+Before the first run, prepare local test-only passwords as described below.
+
+## Helm Values
+
+- `charts/recipe-manager/values.yaml` – default application values.
+- `charts/recipe-manager/values-development.yaml.example` – committed local application settings used by the Minikube scripts.
+- `charts/keycloak-test/values.yaml` – test-only chart defaults; Keycloak Ingress is disabled.
+- `charts/keycloak-test/values-local.yaml.example` – template for the **gitignored** local credentials file.
+
+Prepare the test credentials before running the Minikube scripts:
+
+```bash
+cp charts/keycloak-test/values-local.yaml.example charts/keycloak-test/values-local.yaml
+```
+
+Replace both placeholder passwords in `values-local.yaml` with unique local
+test values. The scripts load this file automatically. Do not reuse these
+credentials elsewhere or commit the file.
+
+To supply custom values, set `DEV_VALUES` or `KEYCLOAK_LOCAL_VALUES` when invoking the deployment scripts.
+
+For a local deployment that uses an external identity provider, set
+`DEPLOY_TEST_KEYCLOAK=false` and point `DEV_VALUES` at app values configured for
+that provider. These helper scripts are still development tooling, not a
+production deployment procedure. Production must deploy the application chart
+with a separately managed, production-configured identity provider. The
+`minikube_test_keycloak.sh` command is only an alias for the Minikube test
+workflow; it does not install a production-ready Keycloak service.
 
 ## Example Deployment on Minikube (Manual)
 
@@ -58,13 +93,13 @@ Use the provided helper scripts for rapid local testing:
 
         git clone https://github.com/ottenwbe/recipes-manager-deployment.git
 
-1. Deploy with HELM
+1. Deploy the application stack and disposable test Keycloak
 
-        helm install test-recipes-manager charts/recipe-manager --namespace test-recipes-manager --create-namespace -f charts/recipe-manager/values-development.yaml
+        ./scripts/minikube_deploy.sh
 
 ### Update Deployment
-        
-        helm upgrade test-recipes-manager charts/recipe-manager --namespace test-recipes-manager --create-namespace -f charts/recipe-manager/values-development.yaml
+
+        ./scripts/minikube_deploy.sh <tag>
 
 ### Delete Deployment
 
@@ -162,6 +197,97 @@ kubectl get pods -n test-recipes-manager -l app=recipes-manager-recommender
 kubectl logs -n test-recipes-manager -l app=recipes-manager-recommender -f
 ```
 
+## Test-Only Keycloak (Minikube Only)
+
+This is **not a production Keycloak deployment** and is not an official or
+general-purpose Keycloak chart. It is a disposable fixture for testing this
+application’s OIDC integration. Its imported `recipes` realm and `recipes-manager`
+client are tailored to Recipes Manager; the client is public and the realm
+contains a seeded test account. The chart uses Keycloak development mode, plain
+HTTP, one replica, and ephemeral storage. Use a separately managed and properly
+hardened identity provider for every shared or production environment.
+
+Keycloak is deployed independently from the application as the `test-keycloak`
+release using `charts/keycloak-test`. The application chart only receives
+external identity-provider settings from the app values file selected by
+`DEV_VALUES` (default: `charts/recipe-manager/values-development.yaml.example`).
+For host-based login through the port-forward, that file must set
+`keycloak.externalAddress` to `http://127.0.0.1:32173/auth/realms/recipes`;
+`keycloak.address` remains the in-cluster URL.
+
+- **Realm:** `recipes` (imported on first start from
+  `charts/keycloak-test/files/recipes-realm.json` via `--import-realm`)
+- **Client:** `recipes-manager` (public test OIDC client, with direct grants
+  enabled only for local testing, and redirect URIs
+  `http://localhost:8080/api/v1/oauth`, `http://localhost:3000/api/v1/oauth`)
+- **Test user:** `testuser` with the password from `charts/keycloak-test/values-local.yaml`
+  (`realm.testUserPassword`, gitignored; see `values-local.yaml.example`), email
+  `testuser@recipes.local`, realm role `offline_access` so refresh/offline tokens are issued
+- **Admin console:** `admin` with the password from `values-local.yaml`
+  (`admin.password`, gitignored; test-only bootstrap credentials)
+
+### Accessing Keycloak from the host
+
+The Keycloak Service is ClusterIP. The test chart disables Keycloak Ingress;
+the only supported host access in this workflow is a local port-forward on
+port 32173:
+
+    kubectl port-forward -n test-recipes-manager svc/keycloak 32173:8080 &
+    # or: minikube service keycloak -n test-recipes-manager
+
+Keycloak is then reachable from the host (and from the UI running in the
+browser) at:
+
+    http://localhost:32173/auth/realms/recipes
+    # admin console: http://localhost:32173/auth/admin
+
+No `/etc/hosts` entry is needed. The app ingress and Keycloak Service use
+separate local port-forwards:
+
+- The browser only talks to `http://localhost:8080` (the app, via
+  `./scripts/ingress_test.sh`, which forwards 127.0.0.1:8080 to the app ingress
+  controller) and `http://localhost:32173` (Keycloak, via the port-forward).
+- `keycloak.externalAddress` in the app values file selected by `DEV_VALUES`
+  (= `http://127.0.0.1:32173/auth/realms/recipes`, rendered into the backend
+  config) makes the backend's login redirect point the browser at the
+  port-forward URL instead of the in-cluster one.
+- The test chart leaves `KC_HOSTNAME` empty with `KC_HOSTNAME_STRICT=false`, so
+  Keycloak derives the advertised URLs from each request's Host header:
+  `http://localhost:32173/...` for the browser, `http://keycloak:8080/...`
+  in-cluster. The backend discovers OIDC in-cluster via
+  `keycloak.address` = `http://keycloak:8080/auth/realms/recipes` and accepts
+  both that issuer and `keycloak.externalAddress` when verifying token `iss`.
+
+### Testing the login flow
+
+- App + API: `http://localhost:8080/` (login via `/api/v1/auth/keycloak/login?signup=true`)
+- Direct token grant (verify the test user), from the host via the port-forward
+  on localhost:32173:
+
+      curl -X POST http://localhost:32173/auth/realms/recipes/protocol/openid-connect/token \
+        -d grant_type=password -d client_id=recipes-manager \
+        -d username=testuser -d password="$TESTUSER_PASSWORD" -d "scope=openid email offline_access"
+      # TESTUSER_PASSWORD comes from charts/keycloak-test/values-local.yaml
+
+  (in-cluster, e.g. from a debug pod, use `http://keycloak:8080/auth/...` instead)
+
+Notes:
+
+- `KC_HTTP_RELATIVE_PATH=/auth` keeps the legacy `/auth` prefix so the backend's
+  in-cluster address `http://keycloak:8080/auth/realms/recipes` keeps working.
+- `KC_HOSTNAME` is left **empty** with `KC_HOSTNAME_STRICT=false`
+  (`charts/keycloak-test/values*.yaml`), so Keycloak derives advertised URLs
+  (token-service, account-service, discovery doc) from each request's Host
+  header: `http://localhost:32173/...` via the host port-forward,
+  `http://keycloak:8080/...` in-cluster. Do not pin a bare `hostname: keycloak`:
+  that keeps the host but makes the port dynamic (`keycloak:32173`), which
+  browsers cannot resolve. The backend verifies token `iss` against
+  `keycloak.address` (in-cluster) and `keycloak.externalAddress` (the forward
+  URL) — see `internal/server/auth` (`NewIDTokenVerifier`/`CheckIssuer`).
+- The test identity provider is disposable and uses Keycloak development mode.
+  Do not reuse its credentials or HTTP port-forward outside Minikube.
+- Remove it independently with `helm uninstall test-keycloak -n test-recipes-manager`.
+
 ## Local Development Notes
 
 ### TLS Verification Disabled
@@ -187,6 +313,43 @@ These warnings are **harmless** and come from Kubernetes internally when it auto
 The local registry is accessed via `kubectl port-forward`, which creates a temporary tunnel to the minikube registry service. This connection is automatically cleaned up when scripts complete.
 
 ### Disclaimer
+
+## Security Notice
+
+`charts/keycloak-test` uses local-only bootstrap credentials, a localhost-only HTTP port-forward,
+development mode, and a seeded test account. Keep it confined to an isolated
+Minikube environment; do not reuse these credentials or settings elsewhere.
+
+For a managed identity provider, set the app chart's `keycloak.address`,
+`keycloak.clientID`, and `keycloak.host` values. If the provider requires a
+client secret, create that Kubernetes Secret outside the chart and reference it
+through `keycloak.clientSecret.existingSecret` and `keycloak.clientSecret.key`.
+The app chart does not create identity-provider credentials.
+
+MongoDB authentication is disabled in the local development setup. Configure
+database authentication and credentials independently for any shared or
+production environment.
+
+## Third-Party Products
+
+This deployment uses the following third-party products:
+
+| Product | Purpose | License | Source Repository |
+|---------|---------|---------|-------------------|
+| [MongoDB](https://www.mongodb.com/) | Database storage | [SSPL](https://www.mongodb.com/legal/licensing) | [mongodb/mongo](https://github.com/mongodb/mongo) |
+| [Keycloak](https://www.keycloak.org/) | Identity and Access Management | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) | [keycloak/keycloak](https://github.com/keycloak/keycloak) |
+| [NGINX Ingress Controller](https://kubernetes.github.io/ingress-nginx/) | Kubernetes ingress controller | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) | [kubernetes/ingress-nginx](https://github.com/kubernetes/ingress-nginx) |
+| [Minikube](https://minikube.sigs.k8s.io/) | Local Kubernetes cluster | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) | [kubernetes/minikube](https://github.com/kubernetes/minikube) |
+| [Helm](https://helm.sh/) | Kubernetes package manager | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) | [helm/helm](https://github.com/helm/helm) |
+| [Kubernetes](https://kubernetes.io/) | Container orchestration platform | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) | [kubernetes/kubernetes](https://github.com/kubernetes/kubernetes) |
+
+**License Note for Hobby Projects and Home Use:**
+
+The licenses used by these third-party products are generally **suitable for hobby projects and home use**:
+
+- **Apache 2.0 License**: Keycloak, NGINX Ingress, Minikube, Helm, and Kubernetes all use the permissive Apache 2.0 license, which allows free use, modification, and distribution with minimal restrictions. Perfect for personal and commercial use.
+
+- **MongoDB SSPL**: The Server Side Public License (SSPL) is AGPL-based with additional requirements. For **development, testing, and local use**, MongoDB can be used freely. However, if you plan to offer MongoDB as a service to third parties, you may need a commercial license. For a hobby project running locally or for personal use, **MongoDB is fine to use**.
 
 This repository is mainly for learning and testing. However, feel free to contribute if you are interested.
 
