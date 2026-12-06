@@ -37,7 +37,8 @@ spec:
               name: {{ .Values.recommender.backendBearerToken.existingSecret | default "recommender-secrets" }}
               key: {{ .Values.recommender.backendBearerToken.key | default "backend-token" }}
         {{- end }}
-        volumeMounts:        - name: config
+        volumeMounts:
+        - name: config
           mountPath: "/etc/recipes-recommendations"
           readOnly: true
         resources:
