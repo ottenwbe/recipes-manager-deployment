@@ -1,36 +1,63 @@
+{{- if .Values.ingress.enabled -}}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: recipes-manager-ingress 
+  name: recipes-manager-ingress
+  {{- with .Values.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
 spec:
+  {{- if .Values.ingress.tls }}
+  tls:
+    {{- toYaml .Values.ingress.tls | nindent 4 }}
+  {{- end }}
   rules:
+  {{- if .Values.ingress.hosts }}
+    {{- range .Values.ingress.hosts }}
+  - host: {{ .host | quote }}
+    http:
+      paths:
+        {{- range .paths }}
+      - path: {{ .path }}
+        pathType: {{ .pathType | default "Prefix" }}
+        backend:
+          service:
+            name: {{ include "recipe-manager.name" $ }}
+            port:
+              number: {{ $.Values.service.port | default 80 }}
+        {{- end }}
+    {{- end }}
+  {{- else }}
   - http:
-      paths:              
+      paths:
       - path: /api/v1/recommendation
-        pathType: Prefix      
+        pathType: Prefix
         backend:
           service:
             name: recommendations-service
-            port: 
-              number: {{ .Values.recommender.port | default "5000" }}            
+            port:
+              number: {{ .Values.recommender.port | default "5000" }}
       - path: /swagger
-        pathType: Prefix      
+        pathType: Prefix
         backend:
           service:
             name: recipes-manager-service
-            port: 
+            port:
               number: {{ .Values.recipesManager.port | default "8080" }}
       - path: /api
-        pathType: Prefix      
+        pathType: Prefix
         backend:
           service:
             name: recipes-manager-service
-            port: 
+            port:
               number: {{ .Values.recipesManager.port | default "8080" }}
       - path: /
-        pathType: Prefix      
+        pathType: Prefix
         backend:
           service:
             name: ui-service
-            port: 
+            port:
               number: {{ .Values.ui.port | default "80" }}
+  {{- end }}
+{{- end }}
