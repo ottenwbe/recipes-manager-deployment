@@ -16,19 +16,19 @@ When Keycloak is redeployed (e.g., during testing), it creates fresh user accoun
 
 ### Option 1: Database Cleanup (Manual)
 
-Run the cleanup script to find and remove duplicate accounts:
+Run the cleanup command to find and remove duplicate accounts:
 
 ```bash
 # Dry run - shows what would be deleted
-./scripts/cleanup_duplicate_accounts.sh test-recipes-manager true
+./scripts/rmctl.sh cleanup-accounts --dry-run
 
 # Actual cleanup - removes duplicates
-./scripts/cleanup_duplicate_accounts.sh test-recipes-manager false
+./scripts/rmctl.sh cleanup-accounts
 ```
 
-This script:
+This command:
 1. Finds all accounts with the same email address
-2. Keeps the oldest account (first in the list)
+2. Keeps the oldest account (smallest ObjectId per email)
 3. Deletes all other duplicates
 
 ### Option 2: Prevent Keycloak Redeploy Duplication
@@ -135,4 +135,4 @@ The email-based fallback adds one additional database query in the worst case (w
 - `recipes-manager/internal/features/account/auth_callback.go` - Authentication middleware
 - `recipes-manager/internal/features/account/repository.go` - Repository interface
 - `recipes-manager/internal/features/account/mongo_repository.go` - MongoDB implementation
-- `scripts/cleanup_duplicate_accounts.sh` - Cleanup script
+- `scripts/rmctl.sh` - Central CLI (`cleanup-accounts` subcommand for the cleanup above)

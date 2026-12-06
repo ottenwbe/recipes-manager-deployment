@@ -37,7 +37,8 @@ spec:
               name: {{ .Values.recommender.backendBearerToken.existingSecret | default "recommender-secrets" }}
               key: {{ .Values.recommender.backendBearerToken.key | default "backend-token" }}
         {{- end }}
-        volumeMounts:        - name: config
+        volumeMounts:
+        - name: config
           mountPath: "/etc/recipes-recommendations"
           readOnly: true
         resources:
@@ -48,7 +49,8 @@ spec:
             cpu: {{ .Values.recommender.requests.cpu | default "200m" }}
             memory: {{ .Values.recommender.requests.memory | default "300Mi" }}
       
-      # oauth2-proxy sidecar for authentication (mandatory)
+      {{- /* oauth2-proxy sidecar for authentication */}}
+      {{- if .Values.oauth2Proxy.enabled }}
       - name: oauth2-proxy
         image: "{{ .Values.oauth2Proxy.image.registry | default "quay.io" }}/{{ .Values.oauth2Proxy.image.repository | default "oauth2-proxy/oauth2-proxy" }}:{{ .Values.oauth2Proxy.image.tag | default "v7.5.1" }}"
         imagePullPolicy: IfNotPresent
@@ -71,8 +73,8 @@ spec:
         {{- end }}
         args:
         - --provider=oidc
-        - --oidc-issuer-url={{ required "oauth2Proxy.issuerUrl is required" .Values.oauth2Proxy.issuerUrl }}
-        - --client-id={{ required "oauth2Proxy.clientId is required" .Values.oauth2Proxy.clientId }}
+        - --oidc-issuer-url={{ .Values.oauth2Proxy.issuerUrl | default "" }}
+        - --client-id={{ .Values.oauth2Proxy.clientId | default "" }}
         {{- if .Values.oauth2Proxy.clientSecret.existingSecret }}
         - --client-secret=$(CLIENT_SECRET)
         {{- else if .Values.oauth2Proxy.clientSecret }}
@@ -103,6 +105,7 @@ spec:
           requests:
             cpu: {{ .Values.oauth2Proxy.resources.requests.cpu | default "50m" }}
             memory: {{ .Values.oauth2Proxy.resources.requests.memory | default "64Mi" }}
+      {{- end }}  {{/* End of oauth2Proxy.enabled condition */}}
       volumes:
         - name: config
           configMap:

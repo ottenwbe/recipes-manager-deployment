@@ -52,6 +52,30 @@
         "phone",
         "organization"
       ]
+    },
+    {
+      "clientId": "recipes-manager-recommender",
+      "name": "Recipes Manager Recommender",
+      "description": "Client for oauth2-proxy sidecar of recommender service",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://localhost:5000/*"],
+      "webOrigins": ["http://localhost:5000"],
+      "protocol": "openid-connect",
+      "attributes": {},
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "email"
+      ],
+      "optionalClientScopes": [
+        "offline_access"
+      ]
     }
   ],
   "roles": {
