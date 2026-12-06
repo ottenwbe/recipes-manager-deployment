@@ -8,4 +8,4 @@ spec:
   ports:
     - protocol: TCP
       port: {{ .Values.recommender.port | default "5000" }}
-      targetPort: {{ .Values.recommender.port | default "5000" }}
+      targetPort: 4180  # oauth2-proxy port (mandatory)

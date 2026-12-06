@@ -52,7 +52,43 @@ recommender:
   requests:
     cpu: 200m
     memory: 300Mi
+  # For outgoing client-credentials calls to backend
+  backendBearerToken:
+    existingSecret: ""
+    key: "backend-token"
 
+# oauth2-proxy sidecar configuration
+# oauth2-proxy runs as a mandatory sidecar for the recommender service
+# Flask app trusts X-Auth-Request-* headers from oauth2-proxy
+oauth2Proxy:
+  enabled: true  # oauth2-proxy is now mandatory for the recommender
+  # OIDC provider configuration (required)
+  issuerUrl: ""  # Required: e.g., "https://keycloak.example.com/realms/recipes"
+  clientId: ""  # Required: e.g., "recipes-manager-recommender"
+  # Required: Use existing Kubernetes secret for clientSecret
+  # Create with: kubectl create secret generic oauth2-proxy-client --from-literal=client-secret=<secret>
+  # Then set: clientSecret.existingSecret=oauth2-proxy-client, clientSecret.key=client-secret
+  clientSecret:
+    existingSecret: "oauth2-proxy-client"
+    key: "client-secret"
+  # Required: cookie-secret must be set (at least 16 characters, 32 recommended)
+  # Use existing Kubernetes secret for cookieSecret
+  # Create with: kubectl create secret generic oauth2-proxy-cookie --from-literal=cookie-secret=<secret>
+  # Then set: cookieSecret.existingSecret=oauth2-proxy-cookie, cookieSecret.key=cookie-secret
+  cookieSecret:
+    existingSecret: "oauth2-proxy-cookie"
+    key: "cookie-secret"
+  image:
+    registry: "quay.io"
+    repository: "oauth2-proxy/oauth2-proxy"
+    tag: "v7.5.1"
+  resources:
+    limits:
+      cpu: 100m
+      memory: 128Mi
+    requests:
+      cpu: 50m
+      memory: 64Mi
 db:
   size: "5Gi"
   port: 27017
@@ -72,11 +108,13 @@ db:
 keycloak:
   enabled: false
   # In-cluster issuer URL of the identity provider (used by the backend for
-  # OIDC discovery and token validation)
+  # OIDC discovery and token validation). This should be the Kubernetes
+  # Service DNS name (e.g., http://keycloak:8080/auth/realms/recipes)
   address: ""
   # External issuer URL of the identity provider (e.g. via a local
-  # port-forward), used by clients outside the cluster. Optional.
-  externalAddress: ""
+  # port-forward), used by the browser outside the cluster. This MUST be set
+  # when keycloak.enabled=true, otherwise the OAuth redirect will fail.
+  # Example: "http://127.0.0.1:32173/auth/realms/recipes" or "http://localhost:32173/auth/realms/recipes"  externalAddress: ""
   clientID: "recipes-manager"
   host: "localhost"
   clientSecret:

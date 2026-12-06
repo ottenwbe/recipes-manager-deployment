@@ -1,0 +1,55 @@
+# Values for oauth2-proxy sidecar for the recommender service.
+# oauth2-proxy is now MANDATORY for the recommender service.
+#
+# This file is automatically included by the deployment scripts.
+#
+# For PRODUCTION (recommended):
+#   Use existingSecret for clientSecret and cookieSecret.
+#   Create the secrets first:
+#     kubectl create secret generic oauth2-proxy-client --from-literal=client-secret=<your-secret>
+#     kubectl create secret generic oauth2-proxy-cookie --from-literal=cookie-secret=<32-char-secret>
+#
+# For DEVELOPMENT:
+#   You can override with plain strings via --set:
+#     --set oauth2Proxy.clientSecret=<secret> --set oauth2Proxy.cookieSecret=<secret>
+
+# oauth2-proxy is mandatory for the recommender
+recommender:
+  # For outgoing client-credentials calls to backend
+  backendBearerToken:
+    existingSecret: ""
+    key: "backend-token"
+
+oauth2Proxy:
+  enabled: true
+  # OIDC provider configuration
+  issuerUrl: "http://keycloak:8080/auth/realms/recipes"
+  clientId: "recipes-manager-recommender"
+  # PRODUCTION: Use existing Kubernetes secret (recommended)
+  clientSecret:
+    existingSecret: "oauth2-proxy-client"
+    key: "client-secret"
+  # PRODUCTION: Use existing Kubernetes secret (recommended)
+  cookieSecret:
+    existingSecret: "oauth2-proxy-cookie"
+    key: "cookie-secret"
+  # Optional: additional OAuth2 proxy settings
+  cookieName: "_oauth2_proxy"
+  cookieSecure: false  # Set to true for HTTPS in production
+  cookieHttpOnly: true
+  cookieExpire: "168h"
+  image:
+    registry: "quay.io"
+    repository: "oauth2-proxy/oauth2-proxy"
+    tag: "v7.5.1"
+  resources:
+    limits:
+      cpu: 100m
+      memory: 128Mi
+    requests:
+      cpu: 50m
+      memory: 64Mi
+
+# Note: When oauth2-proxy is enabled, the recommender service will be accessed
+# via port 4180 (oauth2-proxy) instead of port 5000 (Flask directly).
+# The Service resource handles this automatically.
