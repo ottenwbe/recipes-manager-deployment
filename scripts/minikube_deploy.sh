@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Deploy the built images with Helm to minikube.
-# Optionally takes a specific image tag as argument (defaults to the latest timestamped tag or 'latest').
+# Deploy the latest built images with Helm to minikube.
+# Optionally takes a specific image tag as argument (defaults to the latest timestamped tag).
 
 set -e
 
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
-echo "=== Finding Available Images ==="
+echo "=== Finding Latest Timestamped Images ==="
 
 # Function to find all timestamped tags
 get_timestamped_tags() {
@@ -15,54 +15,19 @@ get_timestamped_tags() {
     done | sort -r
 }
 
-# Function to check if images exist with a given tag
-check_images_exist() {
-    local tag="$1"
-    local missing=0
-    for service in "recipes-manager-ui" "recipes-manager" "recipes-manager-recommender"; do
-        if ! minikube image ls | grep -q "ottenwbe/$service:$tag"; then
-            echo "  ✗ ottenwbe/$service:$tag (MISSING)"
-            missing=$((missing + 1))
-        else
-            echo "  ✓ ottenwbe/$service:$tag"
-        fi
-    done
-    return $missing
-}
+TAG="${1:-$(get_timestamped_tags | head -1)}"
 
-# If tag is provided, use it
-if [ -n "${1:-}" ]; then
-    TAG="$1"
-    echo "Using provided tag: $TAG"
-    if ! check_images_exist "$TAG"; then
-        echo ""
-        echo "Error: Required images with tag '$TAG' are missing."
-        echo "Please run ./scripts/minikube_update.sh first to build and load images."
-        exit 1
-    fi
-else
-    # Try to find timestamped tags first
-    TAG="$(get_timestamped_tags | head -1)"
-    
-    if [ -z "$TAG" ]; then
-        # Fall back to 'latest' tag
-        TAG="latest"
-        echo "No timestamped images found, trying 'latest' tag..."
-    else
-        echo "Found timestamped tag: $TAG"
-    fi
-    
-    if ! check_images_exist "$TAG"; then
-        echo ""
-        echo "Error: Required images with tag '$TAG' are missing."
-        echo ""
-        echo "Available ottenwbe images:"
-        minikube image ls | grep obtenwbe || echo "  (none)"
-        echo ""
-        echo "Please run ./scripts/minikube_update.sh first to build and load images."
-        exit 1
-    fi
+if [ -z "$TAG" ]; then
+    echo "Error: No timestamped images found in minikube."
+    echo ""
+    echo "Available ottenwbe images:"
+    minikube image ls | grep ottenwbe || echo "  (none)"
+    echo ""
+    echo "Please run ./scripts/minikube_update.sh first to build and load images."
+    exit 1
 fi
+
+echo "Found timestamped tag: $TAG"
 
 echo "Verifying all service images exist..."
 MISSING_IMAGES=0

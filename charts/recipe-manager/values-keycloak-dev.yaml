@@ -12,7 +12,7 @@ ui:
   image:
     name: "ottenwbe/recipes-manager-ui"
     registry: ""
-    tag: "development-20261204-165815"
+    tag: "development-20261204-1100"
   limits:
     cpu: "1"
     memory: 1Gi
@@ -26,13 +26,13 @@ recipesManager:
   port: 8080
   image:
     name: "ottenwbe/recipes-manager"
-    tag: "development-20261204-165815"
+    tag: "development-20261204-1400"
 
 recommender:
   port: 5000
   image:
     name: "ottenwbe/recipes-manager-recommender"
-    tag: "development-20261204-165815"
+    tag: "development-20261204-1100"
   limits:
     cpu: "1"
     memory: 1Gi

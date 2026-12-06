@@ -41,7 +41,6 @@ Use the provided helper scripts for rapid local testing:
 ```
 
 Before the first run, prepare local test-only passwords as described below.
-
 ## Helm Values
 
 - `charts/recipe-manager/values.yaml` – default application values.
@@ -68,7 +67,6 @@ production deployment procedure. Production must deploy the application chart
 with a separately managed, production-configured identity provider. The
 `minikube_test_keycloak.sh` command is only an alias for the Minikube test
 workflow; it does not install a production-ready Keycloak service.
-
 ## Example Deployment on Minikube (Manual)
 
 ### Start and Deploy
@@ -94,7 +92,6 @@ workflow; it does not install a production-ready Keycloak service.
         git clone https://github.com/ottenwbe/recipes-manager-deployment.git
 
 1. Deploy the application stack and disposable test Keycloak
-
         ./scripts/minikube_deploy.sh
 
 ### Update Deployment
@@ -218,8 +215,7 @@ For host-based login through the port-forward, that file must set
 - **Realm:** `recipes` (imported on first start from
   `charts/keycloak-test/files/recipes-realm.json` via `--import-realm`)
 - **Client:** `recipes-manager` (public test OIDC client, with direct grants
-  enabled only for local testing, and redirect URIs
-  `http://localhost:8080/api/v1/oauth`, `http://localhost:3000/api/v1/oauth`)
+  enabled only for local testing, and redirect URIs  `http://localhost:8080/api/v1/oauth`, `http://localhost:3000/api/v1/oauth`)
 - **Test user:** `testuser` with the password from `charts/keycloak-test/values-local.yaml`
   (`realm.testUserPassword`, gitignored; see `values-local.yaml.example`), email
   `testuser@recipes.local`, realm role `offline_access` so refresh/offline tokens are issued
@@ -231,7 +227,6 @@ For host-based login through the port-forward, that file must set
 The Keycloak Service is ClusterIP. The test chart disables Keycloak Ingress;
 the only supported host access in this workflow is a local port-forward on
 port 32173:
-
     kubectl port-forward -n test-recipes-manager svc/keycloak 32173:8080 &
     # or: minikube service keycloak -n test-recipes-manager
 
@@ -247,8 +242,7 @@ separate local port-forwards:
 - The browser only talks to `http://localhost:8080` (the app, via
   `./scripts/ingress_test.sh`, which forwards 127.0.0.1:8080 to the app ingress
   controller) and `http://localhost:32173` (Keycloak, via the port-forward).
-- `keycloak.externalAddress` in the app values file selected by `DEV_VALUES`
-  (= `http://127.0.0.1:32173/auth/realms/recipes`, rendered into the backend
+- `keycloak.externalAddress` in the app values file selected by `DEV_VALUES`  (= `http://127.0.0.1:32173/auth/realms/recipes`, rendered into the backend
   config) makes the backend's login redirect point the browser at the
   port-forward URL instead of the in-cluster one.
 - The test chart leaves `KC_HOSTNAME` empty with `KC_HOSTNAME_STRICT=false`, so
@@ -285,8 +279,7 @@ Notes:
   `keycloak.address` (in-cluster) and `keycloak.externalAddress` (the forward
   URL) — see `internal/server/auth` (`NewIDTokenVerifier`/`CheckIssuer`).
 - The test identity provider is disposable and uses Keycloak development mode.
-  Do not reuse its credentials or HTTP port-forward outside Minikube.
-- Remove it independently with `helm uninstall test-keycloak -n test-recipes-manager`.
+  Do not reuse its credentials or HTTP port-forward outside Minikube.- Remove it independently with `helm uninstall test-keycloak -n test-recipes-manager`.
 
 ## Local Development Notes
 
@@ -316,8 +309,7 @@ The local registry is accessed via `kubectl port-forward`, which creates a tempo
 
 ## Security Notice
 
-`charts/keycloak-test` uses local-only bootstrap credentials, a localhost-only HTTP port-forward,
-development mode, and a seeded test account. Keep it confined to an isolated
+`charts/keycloak-test` uses local-only bootstrap credentials, a localhost-only HTTP port-forward,development mode, and a seeded test account. Keep it confined to an isolated
 Minikube environment; do not reuse these credentials or settings elsewhere.
 
 For a managed identity provider, set the app chart's `keycloak.address`,

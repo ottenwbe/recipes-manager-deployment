@@ -10,12 +10,12 @@ The application Helm release should not own the identity provider. Routine Minik
 
 Use two independent Helm releases in the same Minikube namespace:
 
-1. `test-keycloak` from `charts/keycloak-test` owns only a disposable Keycloak instance, its ClusterIP service, test realm import, and test-only credentials. It creates no Ingress by default.
+1. `test-keycloak` from `charts/keycloak-test` owns only a disposable Keycloak instance, its service, test realm import, and host-based ingress.
 2. `test-recipes-manager` from `charts/recipe-manager` owns only the application stack and receives the external issuer/client settings.
 
-A local orchestration script starts Minikube and required addons, builds and loads the application images, then installs/upgrades Keycloak before the app. The backend performs OIDC discovery during startup, so the test provider must be ready first. The app ingress is forwarded on localhost:8080; Keycloak is separately forwarded from its ClusterIP service on localhost:32173. The backend uses the in-cluster issuer URL, while `keycloak.externalAddress` supplies the browser-facing port-forward URL.
+A local orchestration script starts Minikube and required addons, builds and loads the application images, then upgrades the application release before deploying/upgrading the Keycloak test release. This order removes the legacy Keycloak host rule from an existing app release before the test chart claims that host. App readiness does not depend on Keycloak startup. The script waits for both releases to become ready. The existing ingress port-forward remains the single host entry point. Developers map `keycloak` to `127.0.0.1`; in-cluster clients use the `keycloak` Service DNS name. Both resolve to the same issuer URL, `http://keycloak:8080/auth/realms/recipes`.
 
-The test chart wraps the upstream Keycloak container in development mode for a disposable Minikube integration environment. It imports the Recipes Manager `recipes` realm and its public `recipes-manager` test client, uses plain HTTP, has one replica, and has no durable database. It is not production-ready and must never be used for shared or production identity. The upstream Keycloak Operator and its separately published experimental Helm chart remain an option for a future operator-integration test.
+The test chart uses the upstream Keycloak container in development mode because this environment is disposable and needs a small local footprint. It is explicitly not a production Keycloak deployment. The upstream Keycloak Operator and its separately published experimental Helm chart remain an option for a future operator-integration test, but are not required for normal app tests.
 
 ## Application Chart Interface
 
@@ -23,21 +23,21 @@ The test chart wraps the upstream Keycloak container in development mode for a d
 - Keep `enabled`, `address`, `clientID`, and `host` as application configuration only.
 - Replace inline/generated client-secret values with an optional existing Secret name and key. The app deployment exposes that value using `RECIPES_MANAGER_KEYCLOAK_CLIENTSECRET` via `secretKeyRef`.
 - Remove Keycloak image, hostname, service, StatefulSet, bootstrap admin, and realm-import settings from the application chart.
-- Keep app ingress configuration focused on app routes. The test chart does not expose Keycloak through Ingress; host access is a local port-forward.
+- Keep app ingress configuration focused on app routes. The test chart owns the `keycloak` host rule.
 
 ## Test Chart Contents
 
-`charts/keycloak-test` contains the Keycloak Service, StatefulSet, realm import ConfigMap, and local-only bootstrap Secret. It imports the existing `recipes` realm, including the public `recipes-manager` test client and `testuser` account. The test chart has a readiness probe against Keycloak's health endpoint. No test credentials or realm configuration are shared with the application chart.
+`charts/keycloak-test` contains the Keycloak Service, StatefulSet, realm import ConfigMap, and a separate Ingress for host `keycloak`. It imports the existing `recipes` realm, including the public `recipes-manager` test client and `testuser` account. The test chart has a readiness probe against Keycloak's health endpoint and local-only bootstrap credentials. No test credentials or realm configuration are shared with the application chart.
 
 The test chart is installed in the same namespace as the application so the stable service name `keycloak` works for backend discovery. This is a local-test convention, not a recommended shared-cluster tenancy model.
 
 ## Lifecycle and Failure Behavior
 
-- The test identity-provider release is installed/upgraded first and readiness is awaited before deploying the application.
+- The app release is upgraded first to remove any legacy Keycloak ingress/resources; the test identity provider is then installed/upgraded and its readiness is awaited.
 - App upgrades do not mutate Keycloak resources or import the realm again.
 - The test Keycloak release can be removed independently; removing it does not uninstall the app.
 - The app chart can instead point at a managed provider by overriding its `keycloak.address`, `keycloak.clientID`, and callback `keycloak.host` values.
-- Local HTTP, development mode, ephemeral storage, and seeded credentials are restricted to an isolated Minikube test environment.
+- Local HTTP, development mode, and seeded credentials are restricted to an isolated Minikube test environment.
 
 ## Verification
 
