@@ -8,8 +8,8 @@
 #   NAMESPACE              Kubernetes namespace            (default: test-recipes-manager)
 #   RELEASE_NAME           Helm release for the app        (default: test-recipes-manager)
 #   KEYCLOAK_RELEASE_NAME  Helm release for test Keycloak  (default: test-keycloak)
-#   DEPLOY_TEST_KEYCLOAK   Deploy test Keycloak on deploy  (default: false; use --keycloak)
-#   DEV_VALUES             App values file                 (default: values-development.yaml.example)
+#   DEPLOY_TEST_KEYCLOAK   Deploy test Keycloak on deploy  (default: true; use --no-keycloak to skip)
+#   DEV_VALUES             App values file                 (default: values-keycloak-dev.yaml)
 #   KEYCLOAK_LOCAL_VALUES  Keycloak credentials file       (default: charts/keycloak-test/values-local.yaml)
 #   DOCKER                 Container CLI                   (default: docker; the podman shim works)
 #   INGRESS_PORT           Host port for `access`          (default: 8080)
@@ -24,7 +24,7 @@ REPO_ROOT="$(cd "$DEPLOY_DIR/.." && pwd)"
 NAMESPACE="${NAMESPACE:-test-recipes-manager}"
 RELEASE_NAME="${RELEASE_NAME:-test-recipes-manager}"
 KEYCLOAK_RELEASE_NAME="${KEYCLOAK_RELEASE_NAME:-test-keycloak}"
-DEPLOY_TEST_KEYCLOAK="${DEPLOY_TEST_KEYCLOAK:-false}"
+DEPLOY_TEST_KEYCLOAK="${DEPLOY_TEST_KEYCLOAK:-true}"
 DEV_VALUES="${DEV_VALUES:-}"
 APP_CHART="$DEPLOY_DIR/charts/recipe-manager"
 KEYCLOAK_CHART="$DEPLOY_DIR/charts/keycloak-test"
@@ -65,10 +65,13 @@ Build & load:
                                Default: latest timestamped tag found locally.
 
 Deploy:
-  deploy [TAG] [--keycloak]    Helm upgrade --install of the app chart.
+  deploy [TAG] [--no-keycloak] Helm upgrade --install of the app chart.
                                Default TAG: latest timestamped tag in minikube.
-                               --keycloak also deploys the test Keycloak release
-                               and defaults DEV_VALUES to values-keycloak-dev.yaml.
+                               Keycloak is deployed by default. Use --no-keycloak
+                               to skip Keycloak deployment.
+  update [--tag TAG] [--no-keycloak]  Build, load, and deploy updated images.
+                               Same as build + load + deploy. Does NOT restart
+                               the cluster. Useful for iterative development.
   restart                      Rollout-restart all app deployments.
   delete [--keep-keycloak]     Helm uninstall the app release
                                (and the Keycloak release unless --keep-keycloak).
@@ -81,7 +84,9 @@ Inspect & test:
                                Default port: 8080. Keycloak: 32173.
 
 Flows & maintenance:
-  up [--keycloak]              start + build + load + deploy in one go.
+  up [--no-keycloak]           start + build + load + deploy in one go.
+                               Keycloak is deployed by default. Use --no-keycloak
+                               to skip it.
   clean [--deep]               Remove development images locally and in minikube.
                                --deep also wipes node_modules, __pycache__,
                                and backend build artifacts.
@@ -106,7 +111,9 @@ latest_local_tag() {
 
 latest_minikube_tag() {
     minikube image ls 2>/dev/null \
-        | grep -oE "${TIMESTAMPED_TAG_RE}" | sort -r | head -1 || true
+        | grep -oE "${TIMESTAMPED_TAG_RE}" | sort -r | head -1 || \
+    # Fallback: try 'latest' tag if no timestamped tags found
+    minikube image ls 2>/dev/null | grep -oE "latest$" | head -1 || true
 }
 
 image_ref() {
@@ -212,9 +219,16 @@ cmd_load() {
     [ -n "$tag" ] || die "No local ${TAG_PREFIX}* images found. Run './scripts/rmctl.sh build' first."
 
     log "Loading images with tag $tag into minikube"
-    local svc ref
+    local svc ref localhost_ref
     for svc in "${SERVICES[@]}"; do
         ref="$(image_ref "$svc" "$tag")"
+        # Tag the image with localhost/ prefix for local registry access
+        localhost_ref="localhost/ottenwbe/${svc}:${tag}"
+        log "Tagging $ref as $localhost_ref"
+        $DOCKER tag "$ref" "$localhost_ref"
+        log "Loading $localhost_ref"
+        $DOCKER save "$localhost_ref" | minikube image load -
+        # Also load the original reference for compatibility
         log "Loading $ref"
         $DOCKER save "$ref" | minikube image load -
     done
@@ -222,23 +236,27 @@ cmd_load() {
 }
 
 cmd_deploy() {
-    local tag="" keycloak_flag=false
+    local tag="" no_keycloak_flag=false
     while [ $# -gt 0 ]; do
         case "$1" in
-            --keycloak) keycloak_flag=true; shift ;;
+            --no-keycloak|--skip-keycloak) no_keycloak_flag=true; shift ;;
             -h|--help) usage; return 0 ;;
             -*) die "Unknown option for 'deploy': $1" ;;
             *) tag="$1"; shift ;;
         esac
     done
 
-    if $keycloak_flag; then
+    # Default: deploy Keycloak unless --no-keycloak is specified
+    if ! $no_keycloak_flag; then
         DEPLOY_TEST_KEYCLOAK=true
+    else
+        DEPLOY_TEST_KEYCLOAK=false
+        # When skipping Keycloak, use non-Keycloak values if not already set
         if [ -z "$DEV_VALUES" ]; then
-            DEV_VALUES="$APP_CHART/values-keycloak-dev.yaml"
+            DEV_VALUES="$APP_CHART/values-development.yaml.example"
         fi
     fi
-    DEV_VALUES="${DEV_VALUES:-$APP_CHART/values-development.yaml.example}"
+    DEV_VALUES="${DEV_VALUES:-$APP_CHART/values-keycloak-dev.yaml}"
 
     tag="${tag:-$(latest_minikube_tag)}"
     [ -n "$tag" ] || die "No ${TAG_PREFIX}* images found in minikube. Run './scripts/rmctl.sh load' first (or pass a tag)."
@@ -279,12 +297,24 @@ cmd_deploy() {
         app_values_args+=(-f "$oauth2_proxy_values")
         log "  including oauth2-proxy values from $oauth2_proxy_values"
     fi
+    
+    # If skipping Keycloak, disable Keycloak and oauth2-proxy dependencies
+    if [ "$DEPLOY_TEST_KEYCLOAK" = "false" ]; then
+        log "  disabling Keycloak and oauth2-proxy (not deploying Keycloak)"
+        app_values_args+=("--set" "oauth2Proxy.enabled=false")
+        app_values_args+=("--set" "keycloak.enabled=false")
+    fi
+    
+    # Determine the image registry to use
+    # For local development, use localhost to pull from minikube's local registry
+    local registry="localhost"
     helm upgrade "$RELEASE_NAME" "$APP_CHART" \
         --namespace "$NAMESPACE" \
         --create-namespace \
         --install \
         --wait \
         --timeout 5m \
+        --set image.registry="$registry" \
         --set ui.image.tag="$tag" \
         --set recipesManager.image.tag="$tag" \
         --set recommender.image.tag="$tag" \
@@ -425,27 +455,52 @@ EOF
 }
 
 cmd_up() {
-    local keycloak_flag=false
+    local no_keycloak_flag=false
     while [ $# -gt 0 ]; do
         case "$1" in
-            --keycloak) keycloak_flag=true; shift ;;
+            --no-keycloak|--skip-keycloak) no_keycloak_flag=true; shift ;;
             -h|--help) usage; return 0 ;;
             *) die "Unknown option for 'up': $1" ;;
         esac
     done
 
-    if $keycloak_flag; then
-        DEPLOY_TEST_KEYCLOAK=true
-        if [ -z "$DEV_VALUES" ]; then
-            DEV_VALUES="$APP_CHART/values-keycloak-dev.yaml"
-        fi
-    fi
-
     local tag="$TAG_PREFIX$(date +%Y%m%d-%H%M%S)"
     cmd_start
     cmd_build --tag "$tag"
     cmd_load --tag "$tag"
-    cmd_deploy "$tag"
+    
+    # Pass --no-keycloak flag through to cmd_deploy if specified
+    if $no_keycloak_flag; then
+        cmd_deploy "$tag" --no-keycloak
+    else
+        cmd_deploy "$tag"
+    fi
+}
+
+cmd_update() {
+    local tag="" no_keycloak_flag=false
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --tag) tag="$2"; shift 2 ;;
+            --no-keycloak|--skip-keycloak) no_keycloak_flag=true; shift ;;
+            -h|--help) usage; return 0 ;;
+            *) die "Unknown option for 'update': $1" ;;
+        esac
+    done
+
+    # Generate tag if not provided
+    tag="${tag:-$TAG_PREFIX$(date +%Y%m%d-%H%M%S)}"
+    
+    log "Updating deployment with new images (tag: $tag)"
+    cmd_build --tag "$tag"
+    cmd_load --tag "$tag"
+    
+    # Deploy with the new tag, passing --no-keycloak if specified
+    if $no_keycloak_flag; then
+        cmd_deploy "$tag" --no-keycloak
+    else
+        cmd_deploy "$tag"
+    fi
 }
 
 cmd_clean() {
@@ -532,6 +587,7 @@ main() {
         build)             cmd_build "$@" ;;
         load)              cmd_load "$@" ;;
         deploy)            cmd_deploy "$@" ;;
+        update)            cmd_update "$@" ;;
         restart)           cmd_restart "$@" ;;
         delete|uninstall)  cmd_delete "$@" ;;
         status)            cmd_status "$@" ;;
