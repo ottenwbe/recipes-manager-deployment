@@ -1,0 +1,27 @@
+# Lint the Helm charts on every push and pull request.
+#
+# Pinned action versions follow the 4-day rule (only versions published
+# >= 4 days ago): verify publish dates before bumping.
+
+name: CI
+
+on:
+  push:
+    branches:
+      - master
+      - "feature/**"
+      - "fix/**"
+  pull_request:
+    branches: [ master ]
+
+jobs:
+  helm-lint:
+    name: Helm lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: azure/setup-helm@v5.1.0
+        with:
+          version: v4.3.2
+      - name: Lint charts
+        run: helm lint charts/recipe-manager charts/keycloak-test
