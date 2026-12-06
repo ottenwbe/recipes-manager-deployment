@@ -4,4 +4,4 @@ metadata:
   name: recipes-recommendations-config
 data:
   config.yml: |
-    recipe-server: 'http://recipes-manager-service:8080'
+    recipe-server: 'http://recipes-manager-service:{{ .Values.recipesManager.port | default "8080" }}'

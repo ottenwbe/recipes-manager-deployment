@@ -19,6 +19,14 @@ spec:
         ports:
         - containerPort: {{ .Values.db.port | default "27017" }}
           name: mongoport
+        readinessProbe:
+          exec:
+            command:
+            - mongosh
+            - --eval
+            - "db.adminCommand('ping')"
+          initialDelaySeconds: 5
+          periodSeconds: 10
         resources:
           limits:
             cpu: {{ .Values.db.limits.cpu | default "2" }}

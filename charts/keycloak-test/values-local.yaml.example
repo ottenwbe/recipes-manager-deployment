@@ -1,0 +1,12 @@
+# Copy this file to values-local.yaml (which is gitignored) and set your own
+# test-only passwords, then deploy with:
+#   helm upgrade --install test-keycloak charts/keycloak-test \
+#     -n test-recipes-manager --create-namespace \
+#     -f charts/keycloak-test/values-local.yaml
+#
+# Never commit real passwords. These credentials are only for the disposable
+# local Minikube Keycloak — never use them outside an isolated test environment.
+admin:
+  password: "change-me-local-test-only"
+realm:
+  testUserPassword: "change-me-local-test-only"

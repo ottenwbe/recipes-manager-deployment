@@ -1,0 +1,12 @@
+{{- if .Values.realmImport }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: keycloak-realm-import
+  labels:
+    app.kubernetes.io/name: keycloak-test
+    app.kubernetes.io/instance: {{ .Release.Name }}
+data:
+  recipes-realm.json: |
+{{ tpl (.Files.Get "files/recipes-realm.json") . | indent 4 }}
+{{- end }}

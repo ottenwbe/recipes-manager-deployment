@@ -1,0 +1,79 @@
+# Settings for the disposable local Keycloak used in Minikube integration tests
+# only. Never use this chart, its credentials, or its HTTP ingress outside an
+# isolated Minikube environment.
+#
+# Credentials are NOT committed to git. Copy values-local.yaml.example to
+# values-local.yaml (gitignored) and set admin.password / realm.testUserPassword
+# there, then deploy with:
+#   helm upgrade --install test-keycloak charts/keycloak-test \
+#     -n test-recipes-manager --create-namespace \
+#     -f charts/keycloak-test/values-local.yaml
+
+replicas: 1
+
+image:
+  repository: quay.io/keycloak/keycloak
+  tag: "26.0.0"
+  pullPolicy: IfNotPresent
+
+# Leave empty for dynamic (request-based) frontend URLs: the browser reaches
+# Keycloak through a host port-forward (http://127.0.0.1:32173), while the
+# backend uses the in-cluster service DNS (http://keycloak:8080). With
+# KC_HOSTNAME_STRICT=false, Keycloak derives the advertised URLs from each
+# request's Host header, so both sides work without /etc/hosts entries. Token
+# exchange happens in-cluster, so issued tokens carry iss
+# http://keycloak:8080/auth/realms/recipes — matching the app chart's
+# keycloak.address, which the backend verifies. Do NOT pin a bare host here:
+# that makes the port dynamic but keeps the host (e.g. keycloak:32173), which
+# browsers cannot resolve.
+hostname: ""
+httpRelativePath: /auth
+
+service:
+  port: 8080
+
+realmImport: true
+
+# Host access to Keycloak goes through a local port-forward on port 32173:
+#   kubectl port-forward -n test-recipes-manager svc/keycloak 32173:8080
+# → http://localhost:32173/auth/... (see also keycloak.externalAddress in
+# charts/recipe-manager/values-keycloak-dev.yaml). The Service stays ClusterIP.
+
+# OIDC redirect URIs and web origins of the seeded "recipes-manager" client,
+# including the host-side port-forward origins on 127.0.0.1/localhost:32173.
+realm:
+  # Password of the seeded "testuser" account — set in gitignored values-local.yaml
+  testUserPassword: ""
+  redirectUris:
+    - "http://localhost:8080/api/v1/oauth"
+    - "http://localhost:3000/api/v1/oauth"
+    - "http://localhost:8080/*"
+    - "http://localhost:3000/*"
+    - "http://127.0.0.1:32173/*"
+    - "http://localhost:32173/*"
+  webOrigins:
+    - "http://localhost:8080"
+    - "http://localhost:3000"
+    - "http://127.0.0.1:32173"
+    - "http://localhost:32173"
+    - "+"
+
+admin:
+  username: admin
+  # Bootstrap admin password — set in gitignored values-local.yaml
+  # (see values-local.yaml.example). Empty = no bootstrap admin user/secret.
+  password: ""
+
+resources:
+  limits:
+    cpu: "2"
+    memory: 2Gi
+  requests:
+    cpu: 500m
+    memory: 1Gi
+
+ingress:
+  enabled: true
+  host: keycloak
+  className: ""
+  annotations: {}

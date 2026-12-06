@@ -60,3 +60,10 @@ Create the name of the service account to use
 {{- default "default" .Values.serviceAccount.name }}
 {{- end }}
 {{- end }}
+
+{{/*
+Generate a random password
+*/}}
+{{- define "recipe-manager.randomPassword" -}}
+{{- randAlphaNum 16 | b64enc | quote }}
+{{- end }}
