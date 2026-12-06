@@ -13,6 +13,30 @@ Kubernetes deployment for recipes-manager and all its micro-services.
 > production.** Production deployments must use a separately managed,
 > production-configured identity provider.
 
+## Local development vs production
+
+This repository's tooling targets **local development** (minikube). Production
+deployment is a separate concern; the production-readiness effort tracks the
+remaining work. The boundary today:
+
+| Dev-only — never production | Production path |
+|---|---|
+| `scripts/rmctl.sh` (minikube, local registry, localhost ports) | CI/CD pipeline deploying the app chart with production values (in progress) |
+| `charts/keycloak-test` (Keycloak `start-dev`, seeded test user, HTTP, ephemeral) | Externally managed, production-configured identity provider |
+| `values-keycloak-dev.yaml`, `values-test-local.yaml`, timestamped `development-*` image tags | Production values file: immutable image tags, real hosts, TLS, production IdP settings |
+| In-cluster MongoDB without auth or backups | External/managed database, or a backed-up StatefulSet |
+| Test credentials in gitignored `values-local.yaml` files | External secrets management |
+| TLS verification disabled for the local registry | Valid certificates (e.g. cert-manager or provided certs) |
+
+Rules of thumb:
+
+- Never run `rmctl.sh` against a cluster that is not your isolated minikube.
+- Never deploy `charts/keycloak-test` outside isolated local testing.
+- Never reuse dev credentials, the test realm, or timestamped dev image tags in
+  a shared or production environment.
+- Detailed dev-only warnings live in the sections below (*Test-Only Keycloak*,
+  *Local Development Notes*, *Security Notice*).
+
 ## Prerequisites
 
 Before deploying, ensure you have the following tools installed:
