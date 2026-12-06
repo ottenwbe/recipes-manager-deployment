@@ -376,4 +376,4 @@ The licenses used by these third-party products are generally **suitable for hob
 
 This repository is mainly for learning and testing. However, feel free to contribute if you are interested.
 
-AI Agents helped to support with updating the latest changes.
+AI Agents, e.g. OpenCode and Mistral Vibe, helped to support with updating the latest changes.
