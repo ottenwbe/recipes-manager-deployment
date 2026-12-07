@@ -103,6 +103,36 @@ EOF
 
 # --- shared helpers ---------------------------------------------------------
 
+# Ensure required Kubernetes secrets exist for oauth2-proxy and recommender
+cmd_ensure_secrets() {
+    log "Ensuring required Kubernetes secrets exist"
+    
+    local secrets_to_create=(
+        "oauth2-proxy-client:client-secret:test-client-secret"
+        "oauth2-proxy-cookie:cookie-secret"
+        "recommender-secrets:backend-token"
+    )
+    
+    for secret_spec in "${secrets_to_create[@]}"; do
+        IFS=':' read -r secret_name key value <<< "$secret_spec"
+        
+        # Generate random value for secrets that need it
+        if [ -z "$value" ]; then
+            # 16 hex characters = 32 bytes (AES-256)
+            value=$(openssl rand -hex 16)
+        fi
+        
+        # Check if secret exists
+        if ! kubectl -n "$NAMESPACE" get secret "$secret_name" >/dev/null 2>&1; then
+            log "  creating secret: $secret_name"
+            kubectl -n "$NAMESPACE" create secret generic "$secret_name" \
+                --from-literal="$key"="$value"
+        else
+            log "  secret exists: $secret_name"
+        fi
+    done
+}
+
 latest_local_tag() {
     $DOCKER images --format '{{.Repository}}:{{.Tag}}' 2>/dev/null \
         | grep -E "ottenwbe/(${SERVICES_RE}):${TIMESTAMPED_TAG_RE}$" 2>/dev/null \
@@ -260,6 +290,9 @@ cmd_deploy() {
 
     tag="${tag:-$(latest_minikube_tag)}"
     [ -n "$tag" ] || die "No ${TAG_PREFIX}* images found in minikube. Run './scripts/rmctl.sh load' first (or pass a tag)."
+    
+    # Ensure required secrets exist
+    cmd_ensure_secrets
 
     log "Verifying images for tag $tag in minikube"
     local images svc
@@ -468,6 +501,7 @@ cmd_up() {
     cmd_start
     cmd_build --tag "$tag"
     cmd_load --tag "$tag"
+    cmd_ensure_secrets
     
     # Pass --no-keycloak flag through to cmd_deploy if specified
     if $no_keycloak_flag; then
@@ -494,6 +528,7 @@ cmd_update() {
     log "Updating deployment with new images (tag: $tag)"
     cmd_build --tag "$tag"
     cmd_load --tag "$tag"
+    cmd_ensure_secrets
     
     # Deploy with the new tag, passing --no-keycloak if specified
     if $no_keycloak_flag; then

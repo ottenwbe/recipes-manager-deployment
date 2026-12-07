@@ -13,6 +13,30 @@ Kubernetes deployment for recipes-manager and all its micro-services.
 > production.** Production deployments must use a separately managed,
 > production-configured identity provider.
 
+## Local development vs production
+
+This repository's tooling targets **local development** (minikube). Production
+deployment is a separate concern; the production-readiness effort tracks the
+remaining work. The boundary today:
+
+| Dev-only — never production | Production path |
+|---|---|
+| `scripts/rmctl.sh` (minikube, local registry, localhost ports) | CI/CD pipeline deploying the app chart with production values (in progress) |
+| `charts/keycloak-test` (Keycloak `start-dev`, seeded test user, HTTP, ephemeral) | Externally managed, production-configured identity provider |
+| `values-keycloak-dev.yaml`, `values-test-local.yaml`, timestamped `development-*` image tags | Production values file: immutable image tags, real hosts, TLS, production IdP settings |
+| In-cluster MongoDB without auth or backups (bundled only when `db.enabled: true`, which the dev values files set) | Set `db.enabled: false` and supply the connection URI via `db.uriExistingSecret`/`db.externalUri` — external/managed database, or a backed-up StatefulSet |
+| Test credentials in gitignored `values-local.yaml` files | External secrets management |
+| TLS verification disabled for the local registry | Valid certificates (e.g. cert-manager or provided certs) |
+
+Rules of thumb:
+
+- Never run `rmctl.sh` against a cluster that is not your isolated minikube.
+- Never deploy `charts/keycloak-test` outside isolated local testing.
+- Never reuse dev credentials, the test realm, or timestamped dev image tags in
+  a shared or production environment.
+- Detailed dev-only warnings live in the sections below (*Test-Only Keycloak*,
+  *Local Development Notes*, *Security Notice*).
+
 ## Prerequisites
 
 Before deploying, ensure you have the following tools installed:
@@ -329,6 +353,12 @@ MongoDB authentication is disabled in the local development setup. Configure
 database authentication and credentials independently for any shared or
 production environment.
 
+The bundled database is itself optional. For production, set `db.enabled:
+false` (the chart default) and point the app at an external database with
+`db.uriExistingSecret` (preferred — keeps credentials out of values files) or
+`db.externalUri`. Any MongoDB the driver supports works, including managed
+`mongodb+srv://` endpoints.
+
 ## Third-Party Products
 
 This deployment uses the following third-party products:
@@ -352,4 +382,4 @@ The licenses used by these third-party products are generally **suitable for hob
 
 This repository is mainly for learning and testing. However, feel free to contribute if you are interested.
 
-AI Agents helped to support with updating the latest changes.
+AI Agents, e.g. OpenCode and Mistral Vibe, helped to support with updating the latest changes.

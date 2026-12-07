@@ -9,11 +9,45 @@ Deployment configuration for [recipes-manager](https://github.com/ottenwbe/recip
 - `scripts/rmctl.sh` – the one CLI for the local workflow (`./scripts/rmctl.sh help`).
 - `design/` – design documents.
 
+## Dev vs production boundary
+
+This repo's tooling targets **local development** (minikube). Production is a
+separate concern tracked by the production-readiness work; the boundary today:
+
+- **`scripts/rmctl.sh` is dev-only.** It assumes minikube, a local registry,
+  localhost ports, and the `test-recipes-manager` namespace. Never run it
+  against a non-local cluster. Production deploys go through a CI/CD pipeline
+  (`helm upgrade --install` with production values), never from a laptop.
+- **`charts/keycloak-test` is a disposable test fixture** — Keycloak
+  `start-dev` mode, HTTP, ephemeral storage, seeded test user. Never deploy it
+  outside isolated local testing; production uses a separately managed
+  identity provider.
+- **Dev values and tags are dev-only**: `values-keycloak-dev.yaml`,
+  `values-test-local.yaml`, timestamped `development-*` image tags. Production
+  uses its own values file with immutable image tags, real hosts, TLS, and
+  production IdP settings.
+- **In-cluster MongoDB is dev-only**: single instance, no auth, no backups —
+  a convenience the chart deploys only when `db.enabled: true` (the chart
+  default is `false`; the dev values files enable it). Production sets
+  `db.enabled: false` and supplies the connection URI via
+  `db.uriExistingSecret` (preferred) or `db.externalUri`.
+- **Secrets**: dev credentials live in gitignored `values-local.yaml` files;
+  production secrets come from an external secrets mechanism, never from this
+  repo.
+- **TLS verification disabled** for the local registry is a local-only
+  convenience — never replicate it in a shared or production environment.
+
+Production-readiness work (production values, secrets management, TLS,
+reliability hardening, CI beyond lint, runbook) happens on dedicated branches;
+boundary documentation is its first step.
+
 ## Commands
 
 ```sh
 ./scripts/rmctl.sh up                # start + build + load + deploy (--no-keycloak to skip Keycloak)
-helm lint charts/recipe-manager charts/keycloak-test   # CI gate — must pass on every push/PR
+# CI gate — must pass on every push/PR (app chart lints with dev values: db is off by default)
+helm lint -f charts/recipe-manager/values-keycloak-dev.yaml charts/recipe-manager
+helm lint charts/keycloak-test
 bash -n scripts/rmctl.sh             # quick syntax check
 ```
 

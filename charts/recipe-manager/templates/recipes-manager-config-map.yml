@@ -4,8 +4,10 @@ metadata:
   name: recipes-manager-config
 data:
   recipes-manager-config.yml: |
+    {{- if .Values.db.enabled }}
     recipeDB:
       host: mongodb://db-service:{{ .Values.db.port | default "27017" }}
+    {{- end }}
     html:
       address: ":{{ .Values.recipesManager.port | default "8080" }}"
       cors:

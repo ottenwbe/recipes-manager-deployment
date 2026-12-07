@@ -1,3 +1,4 @@
+{{- if .Values.db.enabled }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -41,3 +42,4 @@ spec:
       - name: database-persistent-storage
         persistentVolumeClaim:
           claimName: recipes-manager-database-pv-claim              
+{{- end }}
