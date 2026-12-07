@@ -12,7 +12,7 @@ ui:
   image:
     name: "ottenwbe/recipes-manager-ui"
     registry: ""
-    tag: "development-20261203-1814"
+    tag: "development-20261206-1530"
   limits:
     cpu: "1"
     memory: 1Gi
@@ -26,13 +26,13 @@ recipesManager:
   port: 8080
   image:
     name: "ottenwbe/recipes-manager"
-    tag: "development-20261203-1815"
+    tag: "development-20261206-1530"
 
 recommender:
   port: 5000
   image:
     name: "ottenwbe/recipes-manager-recommender"
-    tag: "development-20261203-1815"
+    tag: "development-20261206-1530"
   limits:
     cpu: "1"
     memory: 1Gi
@@ -40,20 +40,25 @@ recommender:
     cpu: 200m
     memory: 300Mi
 
+# oauth2-proxy is disabled for local testing
+oauth2Proxy:
+  enabled: false
+  issuerUrl: ""
+  clientId: ""
+
 keycloak:
   # Keycloak authentication for local testing
   # When enabled, Keycloak will be accessible at localhost:32173 via port-forward
   enabled: true
   address: "http://keycloak:8080/auth/realms/recipes"
+  externalAddress: "http://127.0.0.1:32173/auth/realms/recipes"
   clientID: "recipes-manager"
-  host: "localhost:8080"
+  host: "http://localhost:8080"
   clientSecret:
     existingSecret: "keycloak-admin-credentials"
     key: "clientSecret"
 
 db:
-  # Development workflow: deploy the bundled MongoDB (chart default: false)
-  enabled: true
   size: "5Gi"
   port: 27017
   image:
