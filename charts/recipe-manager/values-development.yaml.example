@@ -42,7 +42,19 @@ recommender:
   requests:
     cpu: 200m
     memory: 300Mi
-    
+
+# Source integrations configuration
+sources:
+  # Google Drive integration
+  drive:
+    enabled: false
+    secrets: ""
+    recipesFolder: "Rezepte Test"
+  # Local filesystem source
+  local:
+    enabled: true
+    defaultDirectory: "/data/local"
+
 db:
   # Development workflow: deploy the bundled MongoDB (chart default: false)
   enabled: true

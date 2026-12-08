@@ -12,7 +12,7 @@ ui:
   image:
     name: "ottenwbe/recipes-manager-ui"
     registry: ""
-    tag: "development-20261204-1100"
+    tag: "development"
   limits:
     cpu: "1"
     memory: 1Gi
@@ -26,19 +26,31 @@ recipesManager:
   port: 8080
   image:
     name: "ottenwbe/recipes-manager"
-    tag: "development-20261204-1400"
+    tag: "development"
 
 recommender:
   port: 5000
   image:
     name: "ottenwbe/recipes-manager-recommender"
-    tag: "development-20261204-1100"
+    tag: "development"
   limits:
     cpu: "1"
     memory: 1Gi
   requests:
     cpu: 200m
     memory: 300Mi
+
+# Source integrations configuration
+sources:
+  # Google Drive integration
+  drive:
+    enabled: false
+    secrets: ""
+    recipesFolder: "Rezepte Test"
+  # Local filesystem source
+  local:
+    enabled: true
+    defaultDirectory: "/data/local"
 
 # Enable Keycloak authentication for testing
 db:

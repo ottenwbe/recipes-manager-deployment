@@ -149,7 +149,7 @@ The recipes collection needs a new field `visibility` with:
 cd /home/chii/workspace/recipes-manager-comb/recipes-manager
 
 # Build Docker image
-TAG="development-YYYYMMDD-HHMMSS"
+TAG="development"
 podman build -t ottenwbe/recipes-manager:$TAG .
 
 # Load into minikube
@@ -191,7 +191,7 @@ kubectl -n test-recipes-manager exec -it <backend-pod> -- curl -i http://localho
 cd /home/chii/workspace/recipes-manager-comb/recipes-manager-ui
 
 # Build Docker image
-TAG="development-YYYYMMDD-HHMMSS"
+TAG="development"
 podman build -t ottenwbe/recipes-manager-ui:$TAG .
 
 # Load into minikube
@@ -244,7 +244,7 @@ curl -i http://<minikube-ip>:<node-port>/api/v1/recipes
 cd /home/chii/workspace/recipes-manager-comb/recipes-manager
 
 # Build Docker image
-TAG="development-YYYYMMDD-HHMMSS"
+TAG="development"
 podman build -t ottenwbe/recipes-manager:$TAG .
 
 # Load into minikube
@@ -289,7 +289,7 @@ db.recipes.findOne()
 cd /home/chii/workspace/recipes-manager-comb/recipes-manager-ui
 
 # Build Docker image
-TAG="development-YYYYMMDD-HHMMSS"
+TAG="development"
 podman build -t ottenwbe/recipes-manager-ui:$TAG .
 
 # Load into minikube

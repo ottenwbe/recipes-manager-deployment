@@ -57,6 +57,21 @@ recommender:
     existingSecret: ""
     key: "backend-token"
 
+# Source integrations configuration
+sources:
+  # Google Drive integration
+  drive:
+    enabled: false
+    # Path to the Google Drive client secret file (JSON)
+    secrets: ""
+    # Name of the recipes folder in Google Drive
+    recipesFolder: "Rezepte Test"
+  # Local filesystem source
+  local:
+    enabled: true
+    # Default directory for local recipes
+    defaultDirectory: "/data/local"
+
 # oauth2-proxy sidecar configuration
 # oauth2-proxy runs as a mandatory sidecar for the recommender service
 # Flask app trusts X-Auth-Request-* headers from oauth2-proxy

@@ -88,6 +88,10 @@ spec:
           - name: config
             mountPath: "/etc/recipes-manager"
             readOnly: true
+          {{- if .Values.sources.local.enabled }}
+          - name: local-recipes
+            mountPath: {{ .Values.sources.local.defaultDirectory | default "/data/local" | quote }}
+          {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
@@ -107,3 +111,7 @@ spec:
             items:
             - key: "recipes-manager-config.yml"
               path: "recipes-manager-config.yml"
+        {{- if .Values.sources.local.enabled }}
+        - name: local-recipes
+          emptyDir: {}
+        {{- end }}
