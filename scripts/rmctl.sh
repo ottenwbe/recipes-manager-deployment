@@ -69,12 +69,19 @@ Deploy:
                                Default TAG: latest timestamped tag in minikube.
                                Keycloak is deployed by default. Use --no-keycloak
                                to skip Keycloak deployment.
-  update [--tag TAG] [--no-keycloak]  Build, load, and deploy updated images.
-                               Same as build + load + deploy. Does NOT restart
+  update [--tag TAG] [--no-keycloak]  Build, load, write values, and deploy updated images.
+                               Same as build + load + write-values + deploy. Does NOT restart
                                the cluster. Useful for iterative development.
   restart                      Rollout-restart all app deployments.
   delete [--keep-keycloak]     Helm uninstall the app release
                                (and the Keycloak release unless --keep-keycloak).
+
+Image values:
+  write-values [--tag TAG] [--output FILE]  Write Helm values file with pinned
+                               image digests. Default: use latest built images,
+                               output to values-generated.yaml.
+  print-values [--tag TAG]    Print Helm values YAML with pinned image digests
+                               to stdout.
 
 Inspect & test:
   logs <svc> [-f]              Tail logs of a service.
@@ -84,7 +91,7 @@ Inspect & test:
                                Default port: 8080. Keycloak: 32173.
 
 Flows & maintenance:
-  up [--no-keycloak]           start + build + load + deploy in one go.
+  up [--no-keycloak]           start + build + load + write-values + deploy in one go.
                                Keycloak is deployed by default. Use --no-keycloak
                                to skip it.
   clean [--deep]               Remove development images locally and in minikube.
@@ -102,6 +109,91 @@ EOF
 }
 
 # --- shared helpers ---------------------------------------------------------
+
+# Get the digest of a local Docker image
+get_image_digest() {
+    local image="$1"
+    $DOCKER inspect --format='{{index .RepoDigests 0}}' "$image" 2>/dev/null || \
+        $DOCKER inspect --format='{{.Id}}' "$image" 2>/dev/null || \
+        echo ""
+}
+
+# Generate Helm values YAML with pinned image digests
+generate_values_yaml() {
+    local tag="$1"
+    local svc ref digest
+    
+    cat <<'EOF'
+# Auto-generated values with pinned image digests
+# Created by: rmctl.sh write-values
+# To use: helm upgrade --install -f this file
+
+image:
+  pullPolicy: IfNotPresent
+  registry: localhost
+
+ui:
+  image:
+    name: "ottenwbe/recipes-manager-ui"
+    registry: "localhost"
+EOF
+    
+    # Get UI image info
+    ref="ottenwbe/recipes-manager-ui:$tag"
+    digest=$(get_image_digest "$ref")
+    if [ -n "$digest" ]; then
+        echo "    digest: \"$digest\""
+    fi
+    echo "    tag: \"$tag\""
+    echo ""
+    
+    cat <<'EOF'
+recipesManager:
+  image:
+    name: "ottenwbe/recipes-manager"
+    registry: "localhost"
+EOF
+    
+    # Get backend image info
+    ref="ottenwbe/recipes-manager:$tag"
+    digest=$(get_image_digest "$ref")
+    if [ -n "$digest" ]; then
+        echo "    digest: \"$digest\""
+    fi
+    echo "    tag: \"$tag\""
+    echo ""
+    
+    cat <<'EOF'
+recommender:
+  image:
+    name: "ottenwbe/recipes-manager-recommender"
+    registry: "localhost"
+EOF
+    
+    # Get recommender image info
+    ref="ottenwbe/recipes-manager-recommender:$tag"
+    digest=$(get_image_digest "$ref")
+    if [ -n "$digest" ]; then
+        echo "    digest: \"$digest\""
+    fi
+    echo "    tag: \"$tag\""
+    echo ""
+    
+    # Include other default values
+    cat <<'EOF'
+# oauth2-proxy and other settings from default values
+db:
+  enabled: false
+  externalUri: ""
+  image:
+    registry: docker.io
+    name: mongo
+    tag: 8
+
+keycloak:
+  enabled: false
+EOF
+}
 
 # Ensure required Kubernetes secrets exist for oauth2-proxy and recommender
 cmd_ensure_secrets() {
@@ -502,6 +594,7 @@ cmd_up() {
     cmd_build --tag "$tag"
     cmd_load --tag "$tag"
     cmd_ensure_secrets
+    cmd_write_values --tag "$tag"
     
     # Pass --no-keycloak flag through to cmd_deploy if specified
     if $no_keycloak_flag; then
@@ -529,6 +622,7 @@ cmd_update() {
     cmd_build --tag "$tag"
     cmd_load --tag "$tag"
     cmd_ensure_secrets
+    cmd_write_values --tag "$tag"
     
     # Deploy with the new tag, passing --no-keycloak if specified
     if $no_keycloak_flag; then
@@ -610,6 +704,46 @@ groups.forEach(function (g) {
 "
 }
 
+cmd_write_values() {
+    local tag="" output_file=""
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --tag) tag="$2"; shift 2 ;;
+            --output) output_file="$2"; shift 2 ;;
+            -h|--help) usage; return 0 ;;
+            *) die "Unknown option for 'write-values': $1" ;;
+        esac
+    done
+
+    tag="${tag:-$(latest_local_tag)}"
+    [ -n "$tag" ] || die "No local ${TAG_PREFIX}* images found. Run './scripts/rmctl.sh build' first."
+
+    output_file="${output_file:-$APP_CHART/values-generated.yaml}"
+    
+    log "Writing Helm values to $output_file (tag: $tag)"
+    
+    generate_values_yaml "$tag" > "$output_file"
+    
+    log "Values file written: $output_file"
+    log "To deploy with these values: helm upgrade --install -f $output_file ..."
+}
+
+cmd_print_values() {
+    local tag=""
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --tag) tag="$2"; shift 2 ;;
+            -h|--help) usage; return 0 ;;
+            *) die "Unknown option for 'print-values': $1" ;;
+        esac
+    done
+
+    tag="${tag:-$(latest_local_tag)}"
+    [ -n "$tag" ] || die "No local ${TAG_PREFIX}* images found. Run './scripts/rmctl.sh build' first."
+
+    generate_values_yaml "$tag"
+}
+
 # --- dispatch ---------------------------------------------------------------
 
 main() {
@@ -631,6 +765,8 @@ main() {
         up)                cmd_up "$@" ;;
         clean)             cmd_clean "$@" ;;
         cleanup-accounts)  cmd_cleanup_accounts "$@" ;;
+        write-values)      cmd_write_values "$@" ;;
+        print-values)      cmd_print_values "$@" ;;
         help|-h|--help)    usage ;;
         *)
             printf 'Unknown command: %s\n\n' "$command" >&2
