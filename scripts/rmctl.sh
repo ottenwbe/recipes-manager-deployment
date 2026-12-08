@@ -35,12 +35,12 @@ KEYCLOAK_PORT="${KEYCLOAK_PORT:-32173}"
 INGRESS_NAME="recipes-manager-ingress"
 CONTROLLER_NAMESPACE="ingress-nginx"
 CONTROLLER_SERVICE="ingress-nginx-controller"
-TAG_PREFIX="development-"
+TAG_PREFIX="development"
 SERVICES=(recipes-manager-ui recipes-manager recipes-manager-recommender)
-# Matches "ottenwbe/<service>:development" and timestamped ":development-YYYYmmdd-HHMMSS" tags
+# Matches "ottenwbe/<service>:development" tags
 SERVICES_RE="recipes-manager-ui|recipes-manager|recipes-manager-recommender"
-DEV_IMAGE_RE="ottenwbe/(${SERVICES_RE}):development(-[0-9]{8}-[0-9]{6})?$"
-TIMESTAMPED_TAG_RE="development-[0-9]{8}-[0-9]{6}"
+DEV_IMAGE_RE="ottenwbe/(${SERVICES_RE}):${TAG_PREFIX}$"
+TIMESTAMPED_TAG_RE="${TAG_PREFIX}"
 
 log() { printf '==> %s\n' "$*"; }
 die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
@@ -60,13 +60,13 @@ Cluster:
 
 Build & load:
   build [--tag TAG]            Build all service images (UI, backend, recommender).
-                               Default tag: development-<YYYYmmdd-HHMMSS>.
+                               Default tag: development.
   load  [--tag TAG]            Load built images into minikube.
-                               Default: latest timestamped tag found locally.
+                               Default: development tag.
 
 Deploy:
   deploy [TAG] [--no-keycloak] Helm upgrade --install of the app chart.
-                               Default TAG: latest timestamped tag in minikube.
+                               Default TAG: development.
                                Keycloak is deployed by default. Use --no-keycloak
                                to skip Keycloak deployment.
   update [--tag TAG] [--no-keycloak]  Build, load, write values, and deploy updated images.
@@ -227,14 +227,14 @@ cmd_ensure_secrets() {
 
 latest_local_tag() {
     $DOCKER images --format '{{.Repository}}:{{.Tag}}' 2>/dev/null \
-        | grep -E "ottenwbe/(${SERVICES_RE}):${TIMESTAMPED_TAG_RE}$" 2>/dev/null \
+        | grep -E "ottenwbe/(${SERVICES_RE}):${TAG_PREFIX}$" 2>/dev/null \
         | sed -E 's/.*:([^:]+)$/\1/' | sort -r | head -1 || true
 }
 
 latest_minikube_tag() {
     minikube image ls 2>/dev/null \
-        | grep -oE "${TIMESTAMPED_TAG_RE}" | sort -r | head -1 || \
-    # Fallback: try 'latest' tag if no timestamped tags found
+        | grep -oE "${TAG_PREFIX}" | sort -r | head -1 || \
+    # Fallback: try 'latest' tag if no development tags found
     minikube image ls 2>/dev/null | grep -oE "latest$" | head -1 || true
 }
 
@@ -309,7 +309,7 @@ cmd_build() {
             *) die "Unknown option for 'build': $1" ;;
         esac
     done
-    tag="${tag:-$TAG_PREFIX$(date +%Y%m%d-%H%M%S)}"
+    tag="${tag:-$TAG_PREFIX}"
 
     log "Building all service images with tag: $tag"
 
@@ -589,7 +589,7 @@ cmd_up() {
         esac
     done
 
-    local tag="$TAG_PREFIX$(date +%Y%m%d-%H%M%S)"
+    local tag="$TAG_PREFIX"
     cmd_start
     cmd_build --tag "$tag"
     cmd_load --tag "$tag"
@@ -616,7 +616,7 @@ cmd_update() {
     done
 
     # Generate tag if not provided
-    tag="${tag:-$TAG_PREFIX$(date +%Y%m%d-%H%M%S)}"
+    tag="${tag:-$TAG_PREFIX}"
     
     log "Updating deployment with new images (tag: $tag)"
     cmd_build --tag "$tag"
