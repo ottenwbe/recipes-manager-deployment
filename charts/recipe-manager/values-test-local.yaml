@@ -12,7 +12,7 @@ ui:
   image:
     name: "ottenwbe/recipes-manager-ui"
     registry: ""
-    tag: "development"
+    tag: "development-20261206-1530"
   limits:
     cpu: "1"
     memory: 1Gi
@@ -26,13 +26,13 @@ recipesManager:
   port: 8080
   image:
     name: "ottenwbe/recipes-manager"
-    tag: "development"
+    tag: "development-20261206-1530"
 
 recommender:
   port: 5000
   image:
     name: "ottenwbe/recipes-manager-recommender"
-    tag: "development"
+    tag: "development-20261206-1530"
   limits:
     cpu: "1"
     memory: 1Gi
@@ -45,14 +45,6 @@ oauth2Proxy:
   enabled: false
   issuerUrl: ""
   clientId: ""
-
-# Source configurations
-sources:
-  drive:
-    enabled: false
-  local:
-    enabled: true
-    defaultDirectory: "/data/local"
 
 keycloak:
   # Keycloak authentication for local testing

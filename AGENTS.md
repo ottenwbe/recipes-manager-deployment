@@ -23,7 +23,7 @@ separate concern tracked by the production-readiness work; the boundary today:
   outside isolated local testing; production uses a separately managed
   identity provider.
 - **Dev values and tags are dev-only**: `values-keycloak-dev.yaml`,
-  `values-test-local.yaml`, `development` image tag. Production
+  `values-test-local.yaml`, timestamped `development-*` image tags. Production
   uses its own values file with immutable image tags, real hosts, TLS, and
   production IdP settings.
 - **In-cluster MongoDB is dev-only**: single instance, no auth, no backups —

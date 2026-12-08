@@ -23,7 +23,7 @@ remaining work. The boundary today:
 |---|---|
 | `scripts/rmctl.sh` (minikube, local registry, localhost ports) | CI/CD pipeline deploying the app chart with production values (in progress) |
 | `charts/keycloak-test` (Keycloak `start-dev`, seeded test user, HTTP, ephemeral) | Externally managed, production-configured identity provider |
-| `values-keycloak-dev.yaml`, `values-test-local.yaml`, `development` image tags | Production values file: immutable image tags, real hosts, TLS, production IdP settings |
+| `values-keycloak-dev.yaml`, `values-test-local.yaml`, timestamped `development-*` image tags | Production values file: immutable image tags, real hosts, TLS, production IdP settings |
 | In-cluster MongoDB without auth or backups (bundled only when `db.enabled: true`, which the dev values files set) | Set `db.enabled: false` and supply the connection URI via `db.uriExistingSecret`/`db.externalUri` — external/managed database, or a backed-up StatefulSet |
 | Test credentials in gitignored `values-local.yaml` files | External secrets management |
 | TLS verification disabled for the local registry | Valid certificates (e.g. cert-manager or provided certs) |
@@ -32,7 +32,7 @@ Rules of thumb:
 
 - Never run `rmctl.sh` against a cluster that is not your isolated minikube.
 - Never deploy `charts/keycloak-test` outside isolated local testing.
-- Never reuse dev credentials, the test realm, or `development` dev image tags in
+- Never reuse dev credentials, the test realm, or timestamped dev image tags in
   a shared or production environment.
 - Detailed dev-only warnings live in the sections below (*Test-Only Keycloak*,
   *Local Development Notes*, *Security Notice*).

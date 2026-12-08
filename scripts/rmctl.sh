@@ -35,12 +35,12 @@ KEYCLOAK_PORT="${KEYCLOAK_PORT:-32173}"
 INGRESS_NAME="recipes-manager-ingress"
 CONTROLLER_NAMESPACE="ingress-nginx"
 CONTROLLER_SERVICE="ingress-nginx-controller"
-TAG_PREFIX="development"
+TAG_PREFIX="development-"
 SERVICES=(recipes-manager-ui recipes-manager recipes-manager-recommender)
-# Matches "ottenwbe/<service>:development" tags
+# Matches "ottenwbe/<service>:development" and timestamped ":development-YYYYmmdd-HHMMSS" tags
 SERVICES_RE="recipes-manager-ui|recipes-manager|recipes-manager-recommender"
-DEV_IMAGE_RE="ottenwbe/(${SERVICES_RE}):${TAG_PREFIX}$"
-TIMESTAMPED_TAG_RE="${TAG_PREFIX}"
+DEV_IMAGE_RE="ottenwbe/(${SERVICES_RE}):development(-[0-9]{8}-[0-9]{6})?$"
+TIMESTAMPED_TAG_RE="development-[0-9]{8}-[0-9]{6}"
 
 log() { printf '==> %s\n' "$*"; }
 die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
@@ -60,28 +60,21 @@ Cluster:
 
 Build & load:
   build [--tag TAG]            Build all service images (UI, backend, recommender).
-                               Default tag: development.
+                               Default tag: development-<YYYYmmdd-HHMMSS>.
   load  [--tag TAG]            Load built images into minikube.
-                               Default: development tag.
+                               Default: latest timestamped tag found locally.
 
 Deploy:
   deploy [TAG] [--no-keycloak] Helm upgrade --install of the app chart.
-                               Default TAG: development.
+                               Default TAG: latest timestamped tag in minikube.
                                Keycloak is deployed by default. Use --no-keycloak
                                to skip Keycloak deployment.
-  update [--tag TAG] [--no-keycloak]  Build, load, write values, and deploy updated images.
-                               Same as build + load + write-values + deploy. Does NOT restart
+  update [--tag TAG] [--no-keycloak]  Build, load, and deploy updated images.
+                               Same as build + load + deploy. Does NOT restart
                                the cluster. Useful for iterative development.
   restart                      Rollout-restart all app deployments.
   delete [--keep-keycloak]     Helm uninstall the app release
                                (and the Keycloak release unless --keep-keycloak).
-
-Image values:
-  write-values [--tag TAG] [--output FILE]  Write Helm values file with pinned
-                               image digests. Default: use latest built images,
-                               output to values-generated.yaml.
-  print-values [--tag TAG]    Print Helm values YAML with pinned image digests
-                               to stdout.
 
 Inspect & test:
   logs <svc> [-f]              Tail logs of a service.
@@ -91,7 +84,7 @@ Inspect & test:
                                Default port: 8080. Keycloak: 32173.
 
 Flows & maintenance:
-  up [--no-keycloak]           start + build + load + write-values + deploy in one go.
+  up [--no-keycloak]           start + build + load + deploy in one go.
                                Keycloak is deployed by default. Use --no-keycloak
                                to skip it.
   clean [--deep]               Remove development images locally and in minikube.
@@ -110,100 +103,9 @@ EOF
 
 # --- shared helpers ---------------------------------------------------------
 
-# Get the digest of a local Docker image
-get_image_digest() {
-    local image="$1"
-    $DOCKER inspect --format='{{index .RepoDigests 0}}' "$image" 2>/dev/null || \
-        $DOCKER inspect --format='{{.Id}}' "$image" 2>/dev/null || \
-        echo ""
-}
-
-# Generate Helm values YAML with pinned image digests
-generate_values_yaml() {
-    local tag="$1"
-    local svc ref digest
-    
-    cat <<'EOF'
-# Auto-generated values with pinned image digests
-# Created by: rmctl.sh write-values
-# To use: helm upgrade --install -f this file
-
-image:
-  pullPolicy: IfNotPresent
-  registry: localhost
-
-ui:
-  image:
-    name: "ottenwbe/recipes-manager-ui"
-    registry: "localhost"
-EOF
-    
-    # Get UI image info
-    ref="ottenwbe/recipes-manager-ui:$tag"
-    digest=$(get_image_digest "$ref")
-    if [ -n "$digest" ]; then
-        echo "    digest: \"$digest\""
-    fi
-    echo "    tag: \"$tag\""
-    echo ""
-    
-    cat <<'EOF'
-recipesManager:
-  image:
-    name: "ottenwbe/recipes-manager"
-    registry: "localhost"
-EOF
-    
-    # Get backend image info
-    ref="ottenwbe/recipes-manager:$tag"
-    digest=$(get_image_digest "$ref")
-    if [ -n "$digest" ]; then
-        echo "    digest: \"$digest\""
-    fi
-    echo "    tag: \"$tag\""
-    echo ""
-    
-    cat <<'EOF'
-recommender:
-  image:
-    name: "ottenwbe/recipes-manager-recommender"
-    registry: "localhost"
-EOF
-    
-    # Get recommender image info
-    ref="ottenwbe/recipes-manager-recommender:$tag"
-    digest=$(get_image_digest "$ref")
-    if [ -n "$digest" ]; then
-        echo "    digest: \"$digest\""
-    fi
-    echo "    tag: \"$tag\""
-    echo ""
-    
-    # Include other default values
-    cat <<'EOF'
-# oauth2-proxy and other settings from default values
-db:
-  enabled: false
-  externalUri: ""
-  image:
-    registry: docker.io
-    name: mongo
-    tag: 8
-
-keycloak:
-  enabled: false
-EOF
-}
-
 # Ensure required Kubernetes secrets exist for oauth2-proxy and recommender
 cmd_ensure_secrets() {
     log "Ensuring required Kubernetes secrets exist"
-    
-    # Ensure the namespace exists
-    if ! kubectl get namespace "$NAMESPACE" >/dev/null 2>&1; then
-        log "  creating namespace: $NAMESPACE"
-        kubectl create namespace "$NAMESPACE"
-    fi
     
     local secrets_to_create=(
         "oauth2-proxy-client:client-secret:test-client-secret"
@@ -233,14 +135,14 @@ cmd_ensure_secrets() {
 
 latest_local_tag() {
     $DOCKER images --format '{{.Repository}}:{{.Tag}}' 2>/dev/null \
-        | grep -E "ottenwbe/(${SERVICES_RE}):${TAG_PREFIX}$" 2>/dev/null \
+        | grep -E "ottenwbe/(${SERVICES_RE}):${TIMESTAMPED_TAG_RE}$" 2>/dev/null \
         | sed -E 's/.*:([^:]+)$/\1/' | sort -r | head -1 || true
 }
 
 latest_minikube_tag() {
     minikube image ls 2>/dev/null \
-        | grep -oE "${TAG_PREFIX}" | sort -r | head -1 || \
-    # Fallback: try 'latest' tag if no development tags found
+        | grep -oE "${TIMESTAMPED_TAG_RE}" | sort -r | head -1 || \
+    # Fallback: try 'latest' tag if no timestamped tags found
     minikube image ls 2>/dev/null | grep -oE "latest$" | head -1 || true
 }
 
@@ -315,7 +217,7 @@ cmd_build() {
             *) die "Unknown option for 'build': $1" ;;
         esac
     done
-    tag="${tag:-$TAG_PREFIX}"
+    tag="${tag:-$TAG_PREFIX$(date +%Y%m%d-%H%M%S)}"
 
     log "Building all service images with tag: $tag"
 
@@ -595,12 +497,11 @@ cmd_up() {
         esac
     done
 
-    local tag="$TAG_PREFIX"
+    local tag="$TAG_PREFIX$(date +%Y%m%d-%H%M%S)"
     cmd_start
     cmd_build --tag "$tag"
     cmd_load --tag "$tag"
     cmd_ensure_secrets
-    cmd_write_values --tag "$tag"
     
     # Pass --no-keycloak flag through to cmd_deploy if specified
     if $no_keycloak_flag; then
@@ -622,13 +523,12 @@ cmd_update() {
     done
 
     # Generate tag if not provided
-    tag="${tag:-$TAG_PREFIX}"
+    tag="${tag:-$TAG_PREFIX$(date +%Y%m%d-%H%M%S)}"
     
     log "Updating deployment with new images (tag: $tag)"
     cmd_build --tag "$tag"
     cmd_load --tag "$tag"
     cmd_ensure_secrets
-    cmd_write_values --tag "$tag"
     
     # Deploy with the new tag, passing --no-keycloak if specified
     if $no_keycloak_flag; then
@@ -710,46 +610,6 @@ groups.forEach(function (g) {
 "
 }
 
-cmd_write_values() {
-    local tag="" output_file=""
-    while [ $# -gt 0 ]; do
-        case "$1" in
-            --tag) tag="$2"; shift 2 ;;
-            --output) output_file="$2"; shift 2 ;;
-            -h|--help) usage; return 0 ;;
-            *) die "Unknown option for 'write-values': $1" ;;
-        esac
-    done
-
-    tag="${tag:-$(latest_local_tag)}"
-    [ -n "$tag" ] || die "No local ${TAG_PREFIX}* images found. Run './scripts/rmctl.sh build' first."
-
-    output_file="${output_file:-$APP_CHART/values-generated.yaml}"
-    
-    log "Writing Helm values to $output_file (tag: $tag)"
-    
-    generate_values_yaml "$tag" > "$output_file"
-    
-    log "Values file written: $output_file"
-    log "To deploy with these values: helm upgrade --install -f $output_file ..."
-}
-
-cmd_print_values() {
-    local tag=""
-    while [ $# -gt 0 ]; do
-        case "$1" in
-            --tag) tag="$2"; shift 2 ;;
-            -h|--help) usage; return 0 ;;
-            *) die "Unknown option for 'print-values': $1" ;;
-        esac
-    done
-
-    tag="${tag:-$(latest_local_tag)}"
-    [ -n "$tag" ] || die "No local ${TAG_PREFIX}* images found. Run './scripts/rmctl.sh build' first."
-
-    generate_values_yaml "$tag"
-}
-
 # --- dispatch ---------------------------------------------------------------
 
 main() {
@@ -771,8 +631,6 @@ main() {
         up)                cmd_up "$@" ;;
         clean)             cmd_clean "$@" ;;
         cleanup-accounts)  cmd_cleanup_accounts "$@" ;;
-        write-values)      cmd_write_values "$@" ;;
-        print-values)      cmd_print_values "$@" ;;
         help|-h|--help)    usage ;;
         *)
             printf 'Unknown command: %s\n\n' "$command" >&2
