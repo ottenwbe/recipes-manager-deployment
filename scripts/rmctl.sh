@@ -107,6 +107,12 @@ EOF
 cmd_ensure_secrets() {
     log "Ensuring required Kubernetes secrets exist"
     
+    # Ensure the namespace exists
+    if ! kubectl get namespace "$NAMESPACE" >/dev/null 2>&1; then
+        log "  creating namespace: $NAMESPACE"
+        kubectl create namespace "$NAMESPACE"
+    fi
+    
     local secrets_to_create=(
         "oauth2-proxy-client:client-secret:test-client-secret"
         "oauth2-proxy-cookie:cookie-secret"
