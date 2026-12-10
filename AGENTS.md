@@ -56,7 +56,7 @@ bash -n scripts/rmctl.sh             # quick syntax check
 - Anything we author, modify, or redistribute here must be MIT-compatible (MIT, Apache-2.0, BSD).
 - No vendoring or copying copyleft code (GPL, AGPL, SSPL) into this repo or into images we build.
 - Obvious exception — third-party services we run unmodified as part of the stack: MongoDB (SSPL) ships as the unmodified `docker.io/mongo:8` image. SSPL obligations only trigger when you offer MongoDB's functionality to third parties as a service (§13) or when you distribute the work — and MongoDB's own FAQ explicitly excludes building other applications on top of it and internal-only use. We run MongoDB as an internal component of the app (end users never interact with it) and neither modify nor redistribute it, so no SSPL obligation reaches this repo or our MIT code.
-- Same logic covers the other bundled images: Keycloak (Apache-2.0), oauth2-proxy (MIT), ingress-nginx (Apache-2.0). If a service ever needs patching, prefer a sidecar/wrapper or upstream config over forking.
+- Same logic covers the other bundled images: Keycloak (Apache-2.0), oauth2-proxy (MIT), traefik (Apache-2.0). If a service ever needs patching, prefer a sidecar/wrapper or upstream config over forking.
 - Before adding a new service or image, check its license.
 
 ## Rules

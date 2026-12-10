@@ -14,6 +14,7 @@ data:
         origin: "*"
     log:
       level: {{ .Values.recipesManager.config.log | default "debug" }}
+    # Drive integration - DISABLED by default per deployment requirements
     drive:
       enabled: {{ .Values.sources.drive.enabled | default false }}
       {{- if .Values.sources.drive.secrets }}
@@ -23,6 +24,7 @@ data:
       {{- end }}
       recipes:
         folder: {{ .Values.sources.drive.recipesFolder | default "Rezepte Test" | quote }}
+    # Local filesystem source - ENABLED for file-based storage
     local:
       enabled: {{ .Values.sources.local.enabled | default true }}
       default:

@@ -106,9 +106,9 @@ test workflow; it does not install a production-ready Keycloak service.
 
         minikube start --driver podman
 
-1. Enable Ingress Addon
+1. Enable Traefik (default ingress addon in minikube 1.39+)
 
-        minikube addons enable ingress
+        minikube addons enable traefik
 
 1. Enable registry addon (for local development/testing)
 
@@ -271,8 +271,8 @@ No `/etc/hosts` entry is needed. The app ingress and Keycloak Service use
 separate local port-forwards:
 
 - The browser only talks to `http://localhost:8080` (the app, via
-  `./scripts/rmctl.sh access`, which forwards 127.0.0.1:8080 to the app ingress
-  controller) and `http://localhost:32173` (Keycloak, via the port-forward).
+  `./scripts/rmctl.sh access`, which forwards 127.0.0.1:8080 to the traefik
+  ingress service) and `http://localhost:32173` (Keycloak, via the port-forward).
 - `keycloak.externalAddress` in the app values file selected by `DEV_VALUES`  (= `http://127.0.0.1:32173/auth/realms/recipes`, rendered into the backend
   config) makes the backend's login redirect point the browser at the
   port-forward URL instead of the in-cluster one.
@@ -367,7 +367,7 @@ This deployment uses the following third-party products:
 |---------|---------|---------|-------------------|
 | [MongoDB](https://www.mongodb.com/) | Database storage | [SSPL](https://www.mongodb.com/legal/licensing) | [mongodb/mongo](https://github.com/mongodb/mongo) |
 | [Keycloak](https://www.keycloak.org/) | Identity and Access Management | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) | [keycloak/keycloak](https://github.com/keycloak/keycloak) |
-| [NGINX Ingress Controller](https://kubernetes.github.io/ingress-nginx/) | Kubernetes ingress controller | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) | [kubernetes/ingress-nginx](https://github.com/kubernetes/ingress-nginx) |
+| [Traefik](https://traefik.io/) | Kubernetes ingress controller | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) | [traefik/traefik](https://github.com/traefik/traefik) |
 | [Minikube](https://minikube.sigs.k8s.io/) | Local Kubernetes cluster | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) | [kubernetes/minikube](https://github.com/kubernetes/minikube) |
 | [Helm](https://helm.sh/) | Kubernetes package manager | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) | [helm/helm](https://github.com/helm/helm) |
 | [Kubernetes](https://kubernetes.io/) | Container orchestration platform | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) | [kubernetes/kubernetes](https://github.com/kubernetes/kubernetes) |

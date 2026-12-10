@@ -58,15 +58,18 @@ recommender:
     key: "backend-token"
 
 # Source integrations configuration
+# Note: Drive is intentionally DISABLED per deployment requirements
+# Local sources are ENABLED for file-based recipe storage
 sources:
-  # Google Drive integration
+  # Google Drive integration - DISABLED
+  # To enable: set enabled: true and provide valid secrets file
   drive:
     enabled: false
     # Path to the Google Drive client secret file (JSON)
     secrets: ""
     # Name of the recipes folder in Google Drive
     recipesFolder: "Rezepte Test"
-  # Local filesystem source
+  # Local filesystem source - ENABLED
   local:
     enabled: true
     # Default directory for local recipes
@@ -170,9 +173,11 @@ service:
 
 ingress:
   enabled: true
+  # Optional ingress class name. Empty = use the cluster's default ingress
+  # class (minikube ships traefik as the default). Set explicitly, e.g.
+  # className: traefik, if you want to pin it.
+  className: ""
   annotations: {}
-    # kubernetes.io/ingress.class: nginx
-    # kubernetes.io/tls-acme: "true"
   hosts: []
   tls: []
 
