@@ -12,6 +12,9 @@ image:
   registry: docker.io
 
 ui:
+  # Replicas for the UI deployment (independent of the backend's
+  # top-level replicasCount). Recommender stays at 1 on purpose.
+  replicas: 1
   port: 80
   image:
     name: "ottenwbe/recipes-manager-ui"
