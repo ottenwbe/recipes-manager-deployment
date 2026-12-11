@@ -13,6 +13,8 @@
 #   KEYCLOAK_LOCAL_VALUES  Keycloak credentials file       (default: charts/keycloak-test/values-local.yaml)
 #   DOCKER                 Container CLI                   (default: docker; the podman shim works)
 #   INGRESS_PORT           Host port for `access`          (default: 8080)
+#
+# Ingress: traefik (minikube 1.39+ Helm-based addon, default ingress class)
 #   KEYCLOAK_PORT          Host port for Keycloak          (default: 32173)
 
 set -euo pipefail
@@ -33,17 +35,43 @@ DOCKER="${DOCKER:-docker}"
 INGRESS_PORT="${INGRESS_PORT:-8080}"
 KEYCLOAK_PORT="${KEYCLOAK_PORT:-32173}"
 INGRESS_NAME="recipes-manager-ingress"
-CONTROLLER_NAMESPACE="ingress-nginx"
-CONTROLLER_SERVICE="ingress-nginx-controller"
-TAG_PREFIX="development-"
+# Traefik ingress controller (minikube 1.39+; the nginx ingress addon is unmaintained)
+TRAEFIK_NAMESPACE="kube-system"
+TRAEFIK_SERVICE="traefik"
+TRAEFIK_DEPLOYMENT="traefik"
+TAG_PREFIX="development"
 SERVICES=(recipes-manager-ui recipes-manager recipes-manager-recommender)
-# Matches "ottenwbe/<service>:development" and timestamped ":development-YYYYmmdd-HHMMSS" tags
+# Matches "ottenwbe/<service>:development" tags
 SERVICES_RE="recipes-manager-ui|recipes-manager|recipes-manager-recommender"
-DEV_IMAGE_RE="ottenwbe/(${SERVICES_RE}):development(-[0-9]{8}-[0-9]{6})?$"
-TIMESTAMPED_TAG_RE="development-[0-9]{8}-[0-9]{6}"
+DEV_IMAGE_RE="ottenwbe/(${SERVICES_RE}):${TAG_PREFIX}$"
+TIMESTAMPED_TAG_RE="${TAG_PREFIX}"
 
 log() { printf '==> %s\n' "$*"; }
 die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
+
+# Check if there's enough disk space for minikube operations
+# Minikube needs at least 20GB free space for reliable operation
+check_disk_space() {
+    local required_gb=20
+    local available_gb
+    available_gb=$(df / --output=avail -k 2>/dev/null | tail -1 | awk '{print $1/1024/1024}')
+    
+    if [ -z "$available_gb" ]; then
+        available_gb=$(df / --output=available 2>/dev/null | tail -1 | awk '{print $1/1024/1024}')
+    fi
+    
+    if [ -z "$available_gb" ]; then
+        log "Warning: Could not check disk space. Ensure at least ${required_gb}GB is available."
+        return 0
+    fi
+    
+    # Use awk for floating point comparison
+    if awk "BEGIN {exit !($available_gb < $required_gb)}"; then
+        die "Insufficient disk space. Minikube requires at least ${required_gb}GB free, but only ${available_gb}GB is available. Run 'docker system prune -a --volumes' to free up space."
+    fi
+    
+    log "Disk space check: ${available_gb}GB available (minimum ${required_gb}GB required)"
+}
 
 usage() {
     cat <<'EOF'
@@ -53,25 +81,29 @@ Usage: ./scripts/rmctl.sh <command> [options]
 
 Cluster:
   start [--clean]              Start minikube (podman driver, containerd runtime)
-                               with ingress and registry addons.
+                               with traefik and registry addons.
                                --clean deletes any existing cluster first.
   status                       Show minikube status, Helm releases, pods,
                                services, and ingress.
 
 Build & load:
   build [--tag TAG]            Build all service images (UI, backend, recommender).
-                               Default tag: development-<YYYYmmdd-HHMMSS>.
+                               Default tag: development.
   load  [--tag TAG]            Load built images into minikube.
-                               Default: latest timestamped tag found locally.
+                               Default: development tag.
 
 Deploy:
   deploy [TAG] [--no-keycloak] Helm upgrade --install of the app chart.
-                               Default TAG: latest timestamped tag in minikube.
+                               Default TAG: development.
                                Keycloak is deployed by default. Use --no-keycloak
                                to skip Keycloak deployment.
-  update [--tag TAG] [--no-keycloak]  Build, load, and deploy updated images.
-                               Same as build + load + deploy. Does NOT restart
-                               the cluster. Useful for iterative development.
+  update [--tag TAG] [--no-keycloak]  Build, load, and deploy updated images,
+                               then rollout-restart the app deployments so the
+                               reloaded images are picked up: with the mutable
+                               development tag a helm upgrade alone renders an
+                               unchanged Deployment spec and never rolls the
+                               pods. Does NOT restart the cluster. Useful for
+                               iterative development.
   restart                      Rollout-restart all app deployments.
   delete [--keep-keycloak]     Helm uninstall the app release
                                (and the Keycloak release unless --keep-keycloak).
@@ -79,7 +111,7 @@ Deploy:
 Inspect & test:
   logs <svc> [-f]              Tail logs of a service.
                                svc: ui | backend | recommender | keycloak | db
-  access [--port N]            Port-forward the ingress controller (and Keycloak
+  access [--port N]            Port-forward the traefik ingress service (and Keycloak
                                if deployed) for manual browser/API testing.
                                Default port: 8080. Keycloak: 32173.
 
@@ -153,13 +185,18 @@ latest_minikube_tag() {
 }
 
 image_ref() {
-    # Prefer the short name; fall back to the docker.io/ prefixed name
-    # produced by some build targets.
+    # Prefer the fully qualified docker.io/ name produced by the build
+    # targets: podman's unqualified short-name resolution can return a
+    # stale image (e.g. one that is only tagged as localhost/...), which
+    # would silently load the wrong image into minikube. Fall back to the
+    # short name for images stored under it.
     local svc="$1" tag="$2"
-    if $DOCKER image inspect "ottenwbe/$svc:$tag" >/dev/null 2>&1; then
+    if $DOCKER image inspect "docker.io/ottenwbe/$svc:$tag" >/dev/null 2>&1; then
+        printf 'docker.io/ottenwbe/%s:%s' "$svc" "$tag"
+    elif $DOCKER image inspect "ottenwbe/$svc:$tag" >/dev/null 2>&1; then
         printf 'ottenwbe/%s:%s' "$svc" "$tag"
     else
-        printf 'docker.io/ottenwbe/%s:%s' "$svc" "$tag"
+        die "No local image for ottenwbe/$svc:$tag - run './scripts/rmctl.sh build' first"
     fi
 }
 
@@ -197,18 +234,19 @@ cmd_start() {
         minikube delete --all --purge || true
     fi
 
+    # Check disk space before starting minikube
+    check_disk_space
+
     log "Starting minikube (podman driver, containerd runtime)"
     minikube config set rootless true
     minikube start --driver podman --container-runtime=containerd
 
-    log "Enabling ingress addon"
-    minikube addons enable ingress
-    kubectl -n "$CONTROLLER_NAMESPACE" rollout status "deployment/$CONTROLLER_SERVICE" --timeout=120s
-    # Limit to one nginx worker to avoid exhausting the podman container's process limit
-    kubectl -n "$CONTROLLER_NAMESPACE" patch configmap "$CONTROLLER_SERVICE" \
-        --type merge -p '{"data":{"worker-processes":"1"}}'
-    kubectl -n "$CONTROLLER_NAMESPACE" rollout restart "deployment/$CONTROLLER_SERVICE"
-    kubectl -n "$CONTROLLER_NAMESPACE" rollout status "deployment/$CONTROLLER_SERVICE" --timeout=120s
+    log "Enabling traefik ingress addon (the nginx ingress addon is unmaintained)"
+    # nginx and traefik both bind ports 80/443 — disable the nginx addon first
+    minikube addons disable ingress 2>/dev/null || true
+    minikube addons enable traefik
+    # Wait for the traefik deployment to roll out
+    kubectl -n "$TRAEFIK_NAMESPACE" rollout status "deployment/$TRAEFIK_DEPLOYMENT" --timeout=180s
 
     log "Enabling registry addon"
     minikube addons enable registry
@@ -223,7 +261,10 @@ cmd_build() {
             *) die "Unknown option for 'build': $1" ;;
         esac
     done
-    tag="${tag:-$TAG_PREFIX$(date +%Y%m%d-%H%M%S)}"
+    tag="${tag:-$TAG_PREFIX}"
+
+    # Check disk space before building
+    check_disk_space
 
     log "Building all service images with tag: $tag"
 
@@ -254,6 +295,9 @@ cmd_load() {
     tag="${tag:-$(latest_local_tag)}"
     [ -n "$tag" ] || die "No local ${TAG_PREFIX}* images found. Run './scripts/rmctl.sh build' first."
 
+    # Check disk space before loading
+    check_disk_space
+
     log "Loading images with tag $tag into minikube"
     local svc ref localhost_ref
     for svc in "${SERVICES[@]}"; do
@@ -262,6 +306,16 @@ cmd_load() {
         localhost_ref="localhost/ottenwbe/${svc}:${tag}"
         log "Tagging $ref as $localhost_ref"
         $DOCKER tag "$ref" "$localhost_ref"
+        # Verify the re-tag actually moved the localhost reference to the
+        # freshly built image — image name resolution quirks can otherwise
+        # leave it pointing at a stale image, and the old code would then
+        # silently deploy that instead.
+        local ref_id localhost_id
+        ref_id="$($DOCKER image inspect --format '{{.ID}}' "$ref" 2>/dev/null)"
+        localhost_id="$($DOCKER image inspect --format '{{.ID}}' "$localhost_ref" 2>/dev/null)"
+        if [ -z "$ref_id" ] || [ "$ref_id" != "$localhost_id" ]; then
+            die "Re-tagging $ref as $localhost_ref did not take effect (ref_id=$ref_id localhost_id=$localhost_id)"
+        fi
         log "Loading $localhost_ref"
         $DOCKER save "$localhost_ref" | minikube image load -
         # Also load the original reference for compatibility
@@ -451,7 +505,7 @@ cmd_access() {
     if ! kubectl -n "$NAMESPACE" get ingress "$INGRESS_NAME" >/dev/null 2>&1; then
         die "Ingress '$INGRESS_NAME' not found in namespace '$NAMESPACE'. Deploy first (./scripts/rmctl.sh deploy)."
     fi
-    kubectl -n "$CONTROLLER_NAMESPACE" rollout status "deployment/$CONTROLLER_SERVICE" --timeout=30s
+    kubectl -n "$TRAEFIK_NAMESPACE" rollout status "deployment/$TRAEFIK_DEPLOYMENT" --timeout=30s
 
     local pids=()
     cleanup() {
@@ -462,8 +516,8 @@ cmd_access() {
     trap cleanup INT TERM
 
     log "Forwarding app ingress to http://localhost:$INGRESS_PORT"
-    kubectl -n "$CONTROLLER_NAMESPACE" port-forward --address 127.0.0.1 \
-        "service/$CONTROLLER_SERVICE" "$INGRESS_PORT:80" &
+    kubectl -n "$TRAEFIK_NAMESPACE" port-forward --address 127.0.0.1 \
+        "service/$TRAEFIK_SERVICE" "$INGRESS_PORT:80" &
     pids+=($!)
 
     if kubectl -n "$NAMESPACE" get svc/keycloak >/dev/null 2>&1; then
@@ -503,7 +557,7 @@ cmd_up() {
         esac
     done
 
-    local tag="$TAG_PREFIX$(date +%Y%m%d-%H%M%S)"
+    local tag="$TAG_PREFIX"
     cmd_start
     cmd_build --tag "$tag"
     cmd_load --tag "$tag"
@@ -529,7 +583,7 @@ cmd_update() {
     done
 
     # Generate tag if not provided
-    tag="${tag:-$TAG_PREFIX$(date +%Y%m%d-%H%M%S)}"
+    tag="${tag:-$TAG_PREFIX}"
     
     log "Updating deployment with new images (tag: $tag)"
     cmd_build --tag "$tag"
@@ -542,6 +596,13 @@ cmd_update() {
     else
         cmd_deploy "$tag"
     fi
+
+    # The development tag is mutable: when it is unchanged, the helm upgrade
+    # above renders an identical Deployment spec and Kubernetes never rolls
+    # the pods, so the freshly loaded images would never be picked up.
+    # Rollout-restart the app deployments to make the update effective.
+    log "Rolling out app deployments to pick up the reloaded images"
+    cmd_restart
 }
 
 cmd_clean() {

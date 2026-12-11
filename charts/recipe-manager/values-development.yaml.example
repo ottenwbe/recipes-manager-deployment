@@ -43,6 +43,13 @@ recommender:
     cpu: 200m
     memory: 300Mi
 
+# OAuth/Keycloak authentication redirect settings
+# Required: List of allowed redirect host:port combinations for OAuth callbacks
+account:
+  allowed_redirect_hosts:
+    - "localhost:3000"
+    - "localhost:8080"
+
 # Source integrations configuration
 sources:
   # Google Drive integration

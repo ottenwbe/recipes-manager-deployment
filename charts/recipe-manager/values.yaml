@@ -12,6 +12,9 @@ image:
   registry: docker.io
 
 ui:
+  # Replicas for the UI deployment (independent of the backend's
+  # top-level replicasCount). Recommender stays at 1 on purpose.
+  replicas: 1
   port: 80
   image:
     name: "ottenwbe/recipes-manager-ui"
@@ -57,20 +60,39 @@ recommender:
     existingSecret: ""
     key: "backend-token"
 
+# OAuth/Keycloak authentication redirect settings
+# List of allowed host:port combinations for OAuth callbacks.
+# An explicit empty list here overrides the application default, so keep the
+# dev hosts (or set your real UI host) — production installs must override.
+account:
+  allowed_redirect_hosts:
+    - "localhost:3000"
+    - "localhost:8080"
+    - "recipes-manager.local"
+
 # Source integrations configuration
+# Note: Drive is intentionally DISABLED per deployment requirements
+# Local sources are ENABLED for file-based recipe storage
 sources:
-  # Google Drive integration
+  # Google Drive integration - DISABLED
+  # To enable: set enabled: true and provide valid secrets file
   drive:
     enabled: false
     # Path to the Google Drive client secret file (JSON)
     secrets: ""
     # Name of the recipes folder in Google Drive
     recipesFolder: "Rezepte Test"
-  # Local filesystem source
+  # Local filesystem source - ENABLED
   local:
     enabled: true
     # Default directory for local recipes
     defaultDirectory: "/data/local"
+  # Manual sync rate limiting (per account-source). Leave commented out to
+  # use the application defaults (rateLimitInterval 1h, failure backoff 1m).
+  # Durations require a unit, e.g. "30m", "1h", "90s".
+  #sync:
+  #  rateLimitInterval: "1h"
+  #  rateLimitFailureBackoff: "1m"
 
 # oauth2-proxy sidecar configuration
 # oauth2-proxy runs as a mandatory sidecar for the recommender service
@@ -170,9 +192,11 @@ service:
 
 ingress:
   enabled: true
+  # Optional ingress class name. Empty = use the cluster's default ingress
+  # class (minikube ships traefik as the default). Set explicitly, e.g.
+  # className: traefik, if you want to pin it.
+  className: ""
   annotations: {}
-    # kubernetes.io/ingress.class: nginx
-    # kubernetes.io/tls-acme: "true"
   hosts: []
   tls: []
 

@@ -3,6 +3,7 @@ kind: Deployment
 metadata:
   name: recipes-recommendation-app
 spec:
+  # Fixed at 1: the recommender intentionally stays a single replica.
   replicas: 1
   selector:
     matchLabels:

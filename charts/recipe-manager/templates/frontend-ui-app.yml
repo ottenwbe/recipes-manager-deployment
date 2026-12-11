@@ -3,7 +3,7 @@ kind: Deployment
 metadata:
   name: recipes-manager-ui-app
 spec:
-  replicas: 1
+  replicas: {{ .Values.ui.replicas | default 1 }}
   selector:
     matchLabels:
       app: recipes-manager-ui-app

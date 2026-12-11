@@ -40,6 +40,12 @@ recommender:
     cpu: 200m
     memory: 300Mi
 
+# OAuth/Keycloak authentication redirect settings
+account:
+  allowed_redirect_hosts:
+    - "localhost:3000"
+    - "localhost:8080"
+
 # Source integrations configuration
 sources:
   # Google Drive integration
@@ -51,6 +57,9 @@ sources:
   local:
     enabled: true
     defaultDirectory: "/data/local"
+  # Manual sync rate limiting - short interval for the dev/test cluster
+  sync:
+    rateLimitInterval: "1m"
 
 # Enable Keycloak authentication for testing
 db:

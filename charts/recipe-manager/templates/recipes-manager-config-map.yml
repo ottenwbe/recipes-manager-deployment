@@ -14,6 +14,7 @@ data:
         origin: "*"
     log:
       level: {{ .Values.recipesManager.config.log | default "debug" }}
+    # Drive integration - DISABLED by default per deployment requirements
     drive:
       enabled: {{ .Values.sources.drive.enabled | default false }}
       {{- if .Values.sources.drive.secrets }}
@@ -23,10 +24,23 @@ data:
       {{- end }}
       recipes:
         folder: {{ .Values.sources.drive.recipesFolder | default "Rezepte Test" | quote }}
+    # Local filesystem source - ENABLED for file-based storage
     local:
       enabled: {{ .Values.sources.local.enabled | default true }}
       default:
         directory: {{ .Values.sources.local.defaultDirectory | default "/data/local" | quote }}
+    {{- $sync := .Values.sources.sync | default dict }}
+    {{- if or $sync.rateLimitInterval $sync.rateLimitFailureBackoff }}
+    # Manual sync rate limiting (per account-source)
+    sources:
+      sync:
+        {{- with $sync.rateLimitInterval }}
+        rateLimitInterval: {{ . | quote }}
+        {{- end }}
+        {{- with $sync.rateLimitFailureBackoff }}
+        rateLimitFailureBackoff: {{ . | quote }}
+        {{- end }}
+    {{- end }}
     keycloak:
       enabled: {{ .Values.keycloak.enabled | default false }}
       address: {{ .Values.keycloak.address | quote }}
@@ -35,3 +49,6 @@ data:
       {{- end }}
       clientID: "{{ .Values.keycloak.clientID | default "recipes-manager" }}"
       host: "{{ .Values.keycloak.host | default "localhost" }}"
+    account:
+      allowed_redirect_hosts:
+        {{- toYaml .Values.account.allowed_redirect_hosts | nindent 8 }}

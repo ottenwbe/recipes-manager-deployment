@@ -20,6 +20,12 @@ recommender:
     existingSecret: ""
     key: "backend-token"
 
+# OAuth/Keycloak authentication redirect settings
+account:
+  allowed_redirect_hosts:
+    - "localhost:3000"
+    - "localhost:8080"
+
 oauth2Proxy:
   enabled: true
   # OIDC provider configuration
