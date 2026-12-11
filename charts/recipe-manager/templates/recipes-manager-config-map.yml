@@ -29,6 +29,18 @@ data:
       enabled: {{ .Values.sources.local.enabled | default true }}
       default:
         directory: {{ .Values.sources.local.defaultDirectory | default "/data/local" | quote }}
+    {{- $sync := .Values.sources.sync | default dict }}
+    {{- if or $sync.rateLimitInterval $sync.rateLimitFailureBackoff }}
+    # Manual sync rate limiting (per account-source)
+    sources:
+      sync:
+        {{- with $sync.rateLimitInterval }}
+        rateLimitInterval: {{ . | quote }}
+        {{- end }}
+        {{- with $sync.rateLimitFailureBackoff }}
+        rateLimitFailureBackoff: {{ . | quote }}
+        {{- end }}
+    {{- end }}
     keycloak:
       enabled: {{ .Values.keycloak.enabled | default false }}
       address: {{ .Values.keycloak.address | quote }}

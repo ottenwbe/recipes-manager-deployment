@@ -87,6 +87,12 @@ sources:
     enabled: true
     # Default directory for local recipes
     defaultDirectory: "/data/local"
+  # Manual sync rate limiting (per account-source). Leave commented out to
+  # use the application defaults (rateLimitInterval 1h, failure backoff 1m).
+  # Durations require a unit, e.g. "30m", "1h", "90s".
+  #sync:
+  #  rateLimitInterval: "1h"
+  #  rateLimitFailureBackoff: "1m"
 
 # oauth2-proxy sidecar configuration
 # oauth2-proxy runs as a mandatory sidecar for the recommender service

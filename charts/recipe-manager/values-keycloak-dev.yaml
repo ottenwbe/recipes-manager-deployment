@@ -57,6 +57,9 @@ sources:
   local:
     enabled: true
     defaultDirectory: "/data/local"
+  # Manual sync rate limiting - short interval for the dev/test cluster
+  sync:
+    rateLimitInterval: "1m"
 
 # Enable Keycloak authentication for testing
 db:
