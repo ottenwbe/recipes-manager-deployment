@@ -185,13 +185,18 @@ latest_minikube_tag() {
 }
 
 image_ref() {
-    # Prefer the short name; fall back to the docker.io/ prefixed name
-    # produced by some build targets.
+    # Prefer the fully qualified docker.io/ name produced by the build
+    # targets: podman's unqualified short-name resolution can return a
+    # stale image (e.g. one that is only tagged as localhost/...), which
+    # would silently load the wrong image into minikube. Fall back to the
+    # short name for images stored under it.
     local svc="$1" tag="$2"
-    if $DOCKER image inspect "ottenwbe/$svc:$tag" >/dev/null 2>&1; then
+    if $DOCKER image inspect "docker.io/ottenwbe/$svc:$tag" >/dev/null 2>&1; then
+        printf 'docker.io/ottenwbe/%s:%s' "$svc" "$tag"
+    elif $DOCKER image inspect "ottenwbe/$svc:$tag" >/dev/null 2>&1; then
         printf 'ottenwbe/%s:%s' "$svc" "$tag"
     else
-        printf 'docker.io/ottenwbe/%s:%s' "$svc" "$tag"
+        die "No local image for ottenwbe/$svc:$tag - run './scripts/rmctl.sh build' first"
     fi
 }
 
@@ -301,6 +306,16 @@ cmd_load() {
         localhost_ref="localhost/ottenwbe/${svc}:${tag}"
         log "Tagging $ref as $localhost_ref"
         $DOCKER tag "$ref" "$localhost_ref"
+        # Verify the re-tag actually moved the localhost reference to the
+        # freshly built image — image name resolution quirks can otherwise
+        # leave it pointing at a stale image, and the old code would then
+        # silently deploy that instead.
+        local ref_id localhost_id
+        ref_id="$($DOCKER image inspect --format '{{.ID}}' "$ref" 2>/dev/null)"
+        localhost_id="$($DOCKER image inspect --format '{{.ID}}' "$localhost_ref" 2>/dev/null)"
+        if [ -z "$ref_id" ] || [ "$ref_id" != "$localhost_id" ]; then
+            die "Re-tagging $ref as $localhost_ref did not take effect (ref_id=$ref_id localhost_id=$localhost_id)"
+        fi
         log "Loading $localhost_ref"
         $DOCKER save "$localhost_ref" | minikube image load -
         # Also load the original reference for compatibility
