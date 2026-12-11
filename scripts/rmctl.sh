@@ -97,9 +97,13 @@ Deploy:
                                Default TAG: development.
                                Keycloak is deployed by default. Use --no-keycloak
                                to skip Keycloak deployment.
-  update [--tag TAG] [--no-keycloak]  Build, load, and deploy updated images.
-                               Same as build + load + deploy. Does NOT restart
-                               the cluster. Useful for iterative development.
+  update [--tag TAG] [--no-keycloak]  Build, load, and deploy updated images,
+                               then rollout-restart the app deployments so the
+                               reloaded images are picked up: with the mutable
+                               development tag a helm upgrade alone renders an
+                               unchanged Deployment spec and never rolls the
+                               pods. Does NOT restart the cluster. Useful for
+                               iterative development.
   restart                      Rollout-restart all app deployments.
   delete [--keep-keycloak]     Helm uninstall the app release
                                (and the Keycloak release unless --keep-keycloak).
@@ -577,6 +581,13 @@ cmd_update() {
     else
         cmd_deploy "$tag"
     fi
+
+    # The development tag is mutable: when it is unchanged, the helm upgrade
+    # above renders an identical Deployment spec and Kubernetes never rolls
+    # the pods, so the freshly loaded images would never be picked up.
+    # Rollout-restart the app deployments to make the update effective.
+    log "Rolling out app deployments to pick up the reloaded images"
+    cmd_restart
 }
 
 cmd_clean() {
