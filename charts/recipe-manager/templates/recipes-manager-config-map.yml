@@ -37,3 +37,6 @@ data:
       {{- end }}
       clientID: "{{ .Values.keycloak.clientID | default "recipes-manager" }}"
       host: "{{ .Values.keycloak.host | default "localhost" }}"
+    account:
+      allowed_redirect_hosts:
+        {{- toYaml .Values.account.allowed_redirect_hosts | nindent 8 }}

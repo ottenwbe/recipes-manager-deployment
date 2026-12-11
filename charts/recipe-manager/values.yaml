@@ -60,6 +60,16 @@ recommender:
     existingSecret: ""
     key: "backend-token"
 
+# OAuth/Keycloak authentication redirect settings
+# List of allowed host:port combinations for OAuth callbacks.
+# An explicit empty list here overrides the application default, so keep the
+# dev hosts (or set your real UI host) — production installs must override.
+account:
+  allowed_redirect_hosts:
+    - "localhost:3000"
+    - "localhost:8080"
+    - "recipes-manager.local"
+
 # Source integrations configuration
 # Note: Drive is intentionally DISABLED per deployment requirements
 # Local sources are ENABLED for file-based recipe storage
