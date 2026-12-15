@@ -47,7 +47,7 @@ oauth2Proxy:
   image:
     registry: "quay.io"
     repository: "oauth2-proxy/oauth2-proxy"
-    tag: "v7.5.1"
+    tag: "v7.15.6"
   resources:
     limits:
       cpu: 100m
