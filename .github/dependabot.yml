@@ -1,0 +1,21 @@
+# Dependabot configuration — weekly update PRs.
+#
+# Supply-chain policy (see AGENTS.md):
+# - 4-day rule: cooldown.default-days = 4 ensures Dependabot only proposes
+#   action versions published at least 4 days ago.
+# - License rule: action licenses must stay compatible with MIT.
+#
+# This repo has no application package dependencies; the Helm chart carries
+# no chart dependencies, so GitHub Actions is the only ecosystem here.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: "monday"
+    open-pull-requests-limit: 10
+    labels:
+      - "dependencies"
+    cooldown:
+      default-days: 4
