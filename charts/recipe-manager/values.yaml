@@ -82,6 +82,13 @@ sources:
     secrets: ""
     # Name of the recipes folder in Google Drive
     recipesFolder: "Rezepte Test"
+    # Directory for per-account OAuth token files. When set, the chart
+    # provisions a small PVC mounted there, so Drive connections survive
+    # pod restarts. Empty keeps the backend's working directory (tokens
+    # are lost on restart).
+    tokenDirectory: "/data/tokens"
+    # Size of the token PVC (token files are tiny; this is just headroom)
+    tokenSize: "100Mi"
   # Local filesystem source - ENABLED
   local:
     enabled: true

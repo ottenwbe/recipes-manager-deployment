@@ -22,6 +22,10 @@ data:
         secret:
           file: {{ .Values.sources.drive.secrets | quote }}
       {{- end }}
+      {{- if .Values.sources.drive.tokenDirectory }}
+      token:
+        directory: {{ .Values.sources.drive.tokenDirectory | quote }}
+      {{- end }}
       recipes:
         folder: {{ .Values.sources.drive.recipesFolder | default "Rezepte Test" | quote }}
     # Local filesystem source - ENABLED for file-based storage

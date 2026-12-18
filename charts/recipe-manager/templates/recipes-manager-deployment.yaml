@@ -92,6 +92,10 @@ spec:
           - name: local-recipes
             mountPath: {{ .Values.sources.local.defaultDirectory | default "/data/local" | quote }}
           {{- end }}
+          {{- if and .Values.sources.drive.enabled .Values.sources.drive.tokenDirectory }}
+          - name: drive-tokens
+            mountPath: {{ .Values.sources.drive.tokenDirectory | quote }}
+          {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
@@ -114,4 +118,9 @@ spec:
         {{- if .Values.sources.local.enabled }}
         - name: local-recipes
           emptyDir: {}
+        {{- end }}
+        {{- if and .Values.sources.drive.enabled .Values.sources.drive.tokenDirectory }}
+        - name: drive-tokens
+          persistentVolumeClaim:
+            claimName: recipes-manager-drive-tokens-pv-claim
         {{- end }}
