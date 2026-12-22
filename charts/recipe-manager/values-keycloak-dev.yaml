@@ -52,7 +52,7 @@ sources:
   drive:
     enabled: false
     secrets: ""
-    recipesFolder: "Rezepte Test"
+    recipesFolder: "Recipes Manager Import"
   # Local filesystem source
   local:
     enabled: true

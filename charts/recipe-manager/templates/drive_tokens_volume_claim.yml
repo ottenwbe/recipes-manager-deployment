@@ -1,0 +1,13 @@
+{{- if and .Values.sources.drive.enabled .Values.sources.drive.tokenDirectory }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: recipes-manager-drive-tokens-pv-claim
+spec:
+  accessModes:
+    - ReadWriteOnce
+#  storageClassName: local-path
+  resources:
+    requests:
+      storage: {{ .Values.sources.drive.tokenSize | default "100Mi" }}
+{{- end }}

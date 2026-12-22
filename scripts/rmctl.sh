@@ -4,18 +4,18 @@
 # Replaces the previous minikube_*.sh, ingress_test.sh, and
 # cleanup_duplicate_accounts.sh scripts. Run with `help` for all commands.
 #
-# Configuration via environment variables (all optional):
-#   NAMESPACE              Kubernetes namespace            (default: test-recipes-manager)
-#   RELEASE_NAME           Helm release for the app        (default: test-recipes-manager)
-#   KEYCLOAK_RELEASE_NAME  Helm release for test Keycloak  (default: test-keycloak)
-#   DEPLOY_TEST_KEYCLOAK   Deploy test Keycloak on deploy  (default: true; use --no-keycloak to skip)
-#   DEV_VALUES             App values file                 (default: values-keycloak-dev.yaml)
-#   KEYCLOAK_LOCAL_VALUES  Keycloak credentials file       (default: charts/keycloak-test/values-local.yaml)
-#   DOCKER                 Container CLI                   (default: docker; the podman shim works)
-#   INGRESS_PORT           Host port for `access`          (default: 8080)
+# Configuration via environment variables (all optional, all RMCTL_-prefixed):
+#   RMCTL_NAMESPACE              Kubernetes namespace            (default: test-recipes-manager)
+#   RMCTL_RELEASE_NAME           Helm release for the app        (default: test-recipes-manager)
+#   RMCTL_KEYCLOAK_RELEASE_NAME   Helm release for test Keycloak  (default: test-keycloak)
+#   RMCTL_DEPLOY_TEST_KEYCLOAK   Deploy test Keycloak on deploy  (default: true; use --no-keycloak to skip)
+#   RMCTL_DEV_VALUES             App values file                 (default: values-keycloak-dev.yaml)
+#   RMCTL_KEYCLOAK_LOCAL_VALUES  Keycloak credentials file       (default: charts/keycloak-test/values-local.yaml)
+#   RMCTL_DOCKER                 Container CLI                   (default: docker; the podman shim works)
+#   RMCTL_INGRESS_PORT           Host port for `access`          (default: 8080)
 #
 # Ingress: traefik (minikube 1.39+ Helm-based addon, default ingress class)
-#   KEYCLOAK_PORT          Host port for Keycloak          (default: 32173)
+#   RMCTL_KEYCLOAK_PORT          Host port for Keycloak          (default: 32173)
 
 set -euo pipefail
 
@@ -23,17 +23,19 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DEPLOY_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 REPO_ROOT="$(cd "$DEPLOY_DIR/.." && pwd)"
 
-NAMESPACE="${NAMESPACE:-test-recipes-manager}"
-RELEASE_NAME="${RELEASE_NAME:-test-recipes-manager}"
-KEYCLOAK_RELEASE_NAME="${KEYCLOAK_RELEASE_NAME:-test-keycloak}"
-DEPLOY_TEST_KEYCLOAK="${DEPLOY_TEST_KEYCLOAK:-true}"
-DEV_VALUES="${DEV_VALUES:-}"
+# All user-facing env vars are RMCTL_-prefixed (see header comment); internal
+# variables keep their plain names.
+NAMESPACE="${RMCTL_NAMESPACE:-test-recipes-manager}"
+RELEASE_NAME="${RMCTL_RELEASE_NAME:-test-recipes-manager}"
+KEYCLOAK_RELEASE_NAME="${RMCTL_KEYCLOAK_RELEASE_NAME:-test-keycloak}"
+DEPLOY_TEST_KEYCLOAK="${RMCTL_DEPLOY_TEST_KEYCLOAK:-true}"
+DEV_VALUES="${RMCTL_DEV_VALUES:-}"
 APP_CHART="$DEPLOY_DIR/charts/recipe-manager"
 KEYCLOAK_CHART="$DEPLOY_DIR/charts/keycloak-test"
-KEYCLOAK_LOCAL_VALUES="${KEYCLOAK_LOCAL_VALUES:-$DEPLOY_DIR/charts/keycloak-test/values-local.yaml}"
-DOCKER="${DOCKER:-docker}"
-INGRESS_PORT="${INGRESS_PORT:-8080}"
-KEYCLOAK_PORT="${KEYCLOAK_PORT:-32173}"
+KEYCLOAK_LOCAL_VALUES="${RMCTL_KEYCLOAK_LOCAL_VALUES:-$DEPLOY_DIR/charts/keycloak-test/values-local.yaml}"
+DOCKER="${RMCTL_DOCKER:-docker}"
+INGRESS_PORT="${RMCTL_INGRESS_PORT:-8080}"
+KEYCLOAK_PORT="${RMCTL_KEYCLOAK_PORT:-32173}"
 INGRESS_NAME="recipes-manager-ingress"
 # Traefik ingress controller (minikube 1.39+; the nginx ingress addon is unmaintained)
 TRAEFIK_NAMESPACE="kube-system"
