@@ -17,10 +17,12 @@ data:
     # Drive integration - DISABLED by default per deployment requirements
     drive:
       enabled: {{ .Values.sources.drive.enabled | default false }}
-      {{- if .Values.sources.drive.secrets }}
+      {{- if .Values.sources.drive.enabled }}
       connection:
         secret:
-          file: {{ .Values.sources.drive.secrets | quote }}
+          # In-pod path of the Google client secret; defaults to where the
+          # recipes-manager-secrets Secret is mounted (see deployment template).
+          file: {{ .Values.sources.drive.secrets | default "/etc/recipes-manager-secrets/client_secret.json" | quote }}
       {{- end }}
       {{- if .Values.sources.drive.tokenDirectory }}
       token:

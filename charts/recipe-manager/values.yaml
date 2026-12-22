@@ -43,7 +43,14 @@ recipesManager:
       cpu: 100m
       memory: 256Mi
   drive:
+    # Content of the Google OAuth client secret (client_secret.json), stored in
+    # the recipes-manager-secrets Secret and mounted into the backend pod.
     secrets: ""
+    # AES-256-GCM key used to encrypt per-account Drive token files at rest.
+    # REQUIRED when sources.drive.enabled=true (the backend refuses to start
+    # without it). Stored in the same Secret and injected as
+    # RECIPES_MANAGER_DRIVE_TOKENENCRYPTIONKEY. Use a long random string.
+    tokenEncryptionKey: ""
 
 recommender:
   port: 5000
@@ -78,7 +85,10 @@ sources:
   # To enable: set enabled: true and provide valid secrets file
   drive:
     enabled: false
-    # Path to the Google Drive client secret file (JSON)
+    # In-pod path to the Google Drive client secret file (JSON). Defaults to
+    # /etc/recipes-manager-secrets/client_secret.json, where the
+    # recipes-manager-secrets Secret is mounted. The file CONTENT is provided
+    # via recipesManager.drive.secrets (do not confuse the two).
     secrets: ""
     # Name of the recipes folder in Google Drive
     recipesFolder: "Rezepte Test"

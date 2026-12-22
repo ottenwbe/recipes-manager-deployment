@@ -46,7 +46,7 @@ spec:
             - name: http
               containerPort: {{ .Values.recipesManager.port | default "8080" }}
               protocol: TCP
-          {{- if or (and .Values.keycloak.enabled .Values.keycloak.clientSecret.existingSecret) (not .Values.db.enabled) }}
+          {{- if or (and .Values.keycloak.enabled .Values.keycloak.clientSecret.existingSecret) (not .Values.db.enabled) (and .Values.sources.drive.enabled .Values.recipesManager.drive.tokenEncryptionKey) }}
           env:
             {{- if and .Values.keycloak.enabled .Values.keycloak.clientSecret.existingSecret }}
             - name: RECIPES_MANAGER_KEYCLOAK_CLIENTSECRET
@@ -54,6 +54,15 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.keycloak.clientSecret.existingSecret | quote }}
                   key: {{ .Values.keycloak.clientSecret.key | default "clientSecret" | quote }}
+            {{- end }}
+            {{- if and .Values.sources.drive.enabled .Values.recipesManager.drive.tokenEncryptionKey }}
+            # Required when drive.enabled=true: AES-256-GCM key for per-account
+            # Drive token files (backend refuses to start without it).
+            - name: RECIPES_MANAGER_DRIVE_TOKENENCRYPTIONKEY
+              valueFrom:
+                secretKeyRef:
+                  name: recipes-manager-secrets
+                  key: tokenEncryptionKey
             {{- end }}
             {{- if not .Values.db.enabled }}
             # External database: the backend reads recipeDB.host from config,
@@ -96,6 +105,11 @@ spec:
           - name: drive-tokens
             mountPath: {{ .Values.sources.drive.tokenDirectory | quote }}
           {{- end }}
+          {{- if and .Values.sources.drive.enabled .Values.recipesManager.drive.secrets }}
+          - name: drive-client-secret
+            mountPath: "/etc/recipes-manager-secrets"
+            readOnly: true
+          {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
@@ -123,4 +137,12 @@ spec:
         - name: drive-tokens
           persistentVolumeClaim:
             claimName: recipes-manager-drive-tokens-pv-claim
+        {{- end }}
+        {{- if and .Values.sources.drive.enabled .Values.recipesManager.drive.secrets }}
+        - name: drive-client-secret
+          secret:
+            secretName: recipes-manager-secrets
+            items:
+            - key: client_secret.json
+              path: client_secret.json
         {{- end }}
