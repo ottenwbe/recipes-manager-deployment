@@ -92,7 +92,7 @@ credentials elsewhere or commit the file.
 To supply custom values, set `DEV_VALUES` or `KEYCLOAK_LOCAL_VALUES` when invoking `./scripts/rmctl.sh`.
 
 For a local deployment that uses an external identity provider, set
-`DEPLOY_TEST_KEYCLOAK=false` and point `DEV_VALUES` at app values configured for
+`RMCTL_DEPLOY_TEST_KEYCLOAK=false` and point `RMCTL_DEV_VALUES` at app values configured for
 that provider. These helper scripts are still development tooling, not a
 production deployment procedure. Production must deploy the application chart
 with a separately managed, production-configured identity provider. The
@@ -241,7 +241,7 @@ hardened identity provider for every shared or production environment.
 Keycloak is deployed independently from the application as the `test-keycloak`
 release using `charts/keycloak-test`. The application chart only receives
 external identity-provider settings from the app values file selected by
-`DEV_VALUES` (default: `charts/recipe-manager/values-development.yaml.example`).
+`RMCTL_DEV_VALUES` (default: `charts/recipe-manager/values-development.yaml.example`).
 For host-based login through the port-forward, that file must set
 `keycloak.externalAddress` to `http://127.0.0.1:32173/auth/realms/recipes`;
 `keycloak.address` remains the in-cluster URL.
@@ -276,7 +276,7 @@ separate local port-forwards:
 - The browser only talks to `http://localhost:8080` (the app, via
   `./scripts/rmctl.sh access`, which forwards 127.0.0.1:8080 to the traefik
   ingress service) and `http://localhost:32173` (Keycloak, via the port-forward).
-- `keycloak.externalAddress` in the app values file selected by `DEV_VALUES`  (= `http://127.0.0.1:32173/auth/realms/recipes`, rendered into the backend
+- `keycloak.externalAddress` in the app values file selected by `RMCTL_DEV_VALUES`  (= `http://127.0.0.1:32173/auth/realms/recipes`, rendered into the backend
   config) makes the backend's login redirect point the browser at the
   port-forward URL instead of the in-cluster one.
 - The test chart leaves `KC_HOSTNAME` empty with `KC_HOSTNAME_STRICT=false`, so
