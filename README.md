@@ -150,6 +150,9 @@ Keep the command running, then open `http://localhost:8080`. The same Ingress
 routes the API at `/api`, the recommender at
 `/api/v1/recommendation`, and Swagger at `/swagger`.
 
+To test the **Google Drive source** end-to-end (OAuth client, secrets, folder,
+import), see [design/FEATURE_GOOGLE_DRIVE_TESTING.md](design/FEATURE_GOOGLE_DRIVE_TESTING.md).
+
 The Minikube startup script limits the local Ingress controller to one Nginx
 worker to avoid exhausting the Podman container's process limit.
 
