@@ -341,6 +341,10 @@ The local registry is accessed via `kubectl port-forward`, which creates a tempo
 
 ### Disclaimer
 
+Feel free to contribute; the code is published under the MIT license.
+
+**Project Status**: Alpha — by now this project exists only for learning purposes, not in productive use; it will not leave the alpha state.
+
 ## Security Notice
 
 `charts/keycloak-test` uses local-only bootstrap credentials, a localhost-only HTTP port-forward,development mode, and a seeded test account. Keep it confined to an isolated
